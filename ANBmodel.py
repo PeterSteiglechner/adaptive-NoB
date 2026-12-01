@@ -445,7 +445,7 @@ if __name__ == "__main__":
     # network_configs = [(0.2, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]]
 
     pressures = [0, 1, 2, 4, 8, 16]
-    seeds = list(range(0, 100))  # TODO: increase number of seeds
+    seeds = list(range(0, 100))
 
     if SAVE_ALL_STEPS and len(seeds) > 10:
         print("...this will take very long. Reduce the number of seeds or set SAVE_ALL_STEPS to False. Aborting")
@@ -461,8 +461,19 @@ if __name__ == "__main__":
         for seed in seeds
     ]
 
-    n_jobs = max(1, multiprocessing.cpu_count() - 1)
-    print("running on jobs: ", n_jobs)
+    # --- SLURM: array jobs. Each task takes an interleaved slice of all jobs.
+    # Falls back to task 0 of 1 (= everything) when run locally.
+    task_id = int(os.environ.get("SLURM_ARRAY_TASK_ID", 0))
+    task_min = int(os.environ.get("SLURM_ARRAY_TASK_MIN", task_id))
+    n_tasks = int(os.environ.get("SLURM_ARRAY_TASK_COUNT", 1))
+    jobs = jobs[(task_id - task_min) % n_tasks :: n_tasks]
+
+    # --- SLURM: use only the cores allocated to this job, not the whole node.
+    n_jobs = int(
+        os.environ.get("SLURM_CPUS_PER_TASK", max(1, multiprocessing.cpu_count() - 1))
+    )
+    print(f"array task {task_id}/{n_tasks}: {len(jobs)} sims on {n_jobs} workers")
+
     Parallel(n_jobs=n_jobs)(delayed(run_one)(p) for p in jobs)
 
 # %%
