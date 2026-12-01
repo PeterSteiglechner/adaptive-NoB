@@ -447,10 +447,11 @@ if __name__ == "__main__":
     #     (0.0, 1.0, 0.0, False),  # fully adaptive
     # ]
     # e.g. for a social-adaptation sweep:
-    network_configs = [(0.0, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]]
+    network_configs = [(0.0, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]]
 
-    pressures = [0, 1, 2, 4, 8, 16]
-    seeds = list(range(0,10))
+    # pressures = [0, 1, 2, 4, 8, 16]
+    pressures = [4]
+    seeds = list(range(0,100))
 
     if SAVE_ALL_STEPS and len(seeds) > 10:
         print("...this will take very long. Reduce the number of seeds or set SAVE_ALL_STEPS to False. Aborting")

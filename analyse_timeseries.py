@@ -14,6 +14,7 @@ from scipy.spatial.distance import pdist, squareform
 import xarray as xr
 import string
 import os
+from analyse_consts import *
 
 sns.set_style("ticks", {"axes.linewidth": 0.5})
 smallfs = 8
@@ -40,26 +41,26 @@ cmap = plt.get_cmap("coolwarm")
 norm = plt.Normalize(vmin=-1, vmax=1)
 
 names = {
-    (0.2, 0.0, 0.0, False): r"staticlow",
-    (0.8, 0.0, 0.0, False): r"statichigh",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.2, 1.0, 0.0, True): r"adaptive2static",
+    (0.0, 0.0, 0.0, False): r"staticlow",
+    (0.5, 0.0, 0.0, False): r"statichigh",
+    (0.0, 1.0, 0.0, False): r"adaptive",
+    (0.0, 1.0, 0.0, True): r"adaptive2static",
 }
 namesTex = {
-    (0.2, 0.0, 0.0, False): r"static ($\omega_0=0.2$)",
-    (0.8, 0.0, 0.0, False): r"static ($\omega_0=0.8$)",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.2, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
+    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
+    (0.5, 0.0, 0.0, False): r"static ($\omega_0=0.5$)",
+    (0.0, 1.0, 0.0, False): r"adaptive",
+    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
 }
 
 
 # %%
-init_w = 0.2
+init_w = 0.0
 eps = 1.0
 mu = 0.0
 fixedBNat100 = False
 seed = 2
-s = 4
+s = 0
 df = pd.read_csv(
     f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_ext_strength{s}_seed{seed}_detailed.csv"
 )
@@ -114,7 +115,7 @@ def plot_BN_ax(
     if layout == "circle":
         pos = nx.circular_layout(G)
     else:
-        pos = nx.spring_layout(G, weight="weight", seed=seed, k=1.25)
+        pos = nx.spring_layout(G, weight="weight", seed=seed, k=1)
     nx.draw_networkx_edges(
         G=G,
         pos=pos,
@@ -228,13 +229,13 @@ for T in [Tfinal]:
         tb = (
             df.loc[df.t == 100]
             .set_index("id")
-            .absOm_tot[
+            .connectedness_tot[
                 final_focal_values.loc[final_focal_values.belief_smooth < 0, "id"]
             ]
         )
         ags = [
-            61,
-            79,
+            60,
+            69,
         ]
         for n, ag_i in enumerate(ags):
             df_pivot = df_pivot.loc[df_pivot.index <= T]
@@ -327,10 +328,10 @@ for T in [Tfinal]:
                     intStart=100,
                     intEnd=150,
                     scaleN=80,
-                    scaleE=1.4,
+                    scaleE=1.,
                     highlightfocal=True,
                     layout="spring" if int(adaptive) and t > 0 else "circle",
-                    seed=1 + 3 * 32 if ag_i == 61 else 2 + 3 * 32,
+                    seed=1 if ag_i==60 else 8,
                 )
         for l in ["a", "b"]:
             arrow = patches.ConnectionPatch(
@@ -395,8 +396,8 @@ for T in [Tfinal]:
                 transform=ax.transAxes,
             )
         axs["t"].set_xlabel("time $t$")
-        print(ags, df.loc[df.t == 100].set_index("id").tb_tot[ags])
-        print(ags, df.loc[df.t == 100].set_index("id").tb_foc[ags])
+        print(ags, df.loc[df.t == 100].set_index("id").triBalance_tot[ags])
+        print(ags, df.loc[df.t == 100].set_index("id").triBalance_foc[ags])
         for nn, n in enumerate([-1, 1]):
             axs["b0"].text(
                 -0.2,
@@ -439,7 +440,7 @@ for T in [Tfinal]:
         np.sign(final_focal_values["belief_smooth"]).value_counts().sort_index(),
     )
     print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
-    print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["Hpers"])
+    print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["H_pers"])
 
 # %%
 

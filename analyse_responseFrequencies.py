@@ -16,6 +16,7 @@ from scipy.spatial.distance import pdist
 import matplotlib.path as mpath
 import numpy as np
 import os
+from analyse_consts import * 
 
 plt.rcParams.update({"font.size": 10})
 bigfs = 9
@@ -29,24 +30,6 @@ plt.rcParams.update({"ytick.labelsize": smallfs})
 
 
 # %%
-response_cols = [
-    "persistPos",
-    "nonpersistPos",
-    "compliant",
-    "resilient",
-    "resistant",
-    "latecompliant",
-]
-belief_dimensions = [int(a) for a in range(10)]
-belief_columns = [str(int(a)) for a in belief_dimensions]
-edgelist = list(combinations(belief_dimensions, 2))
-edges_columns = [f"w{a}{b}" for a, b in edgelist]
-cmap = dict(
-    zip(
-        response_cols + ["NA"],
-        ["#4CAF50", "#AED581", "#2196F3", "#9C27B0", "#F44336", "#90CAF9", "#9E9E9E"],
-    )
-)
 names = {
     (0.0, 0.0, 0.0, False): r"staticlow",
     (0.5, 0.0, 0.0, False): r"statichigh",

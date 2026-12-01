@@ -26,27 +26,12 @@ plt.rcParams.update({"xtick.labelsize": smallfs})
 plt.rcParams.update({"ytick.labelsize": smallfs})
 
 
-
-
-belief_dimensions = [int(a) for a in range(10)]
-belief_columns = [str(int(a)) for a in belief_dimensions]
-edgelist = list(combinations(belief_dimensions, 2))
-edges_columns = [f"w{a}{b}" for a, b in edgelist]
-
-
 selected_metricsl_cols = METRIC_NAMES.copy()
 selected_metricsl_cols.remove("H_ext")
 selected_metricsl_cols.remove("expectedInfluence_foc")
 selected_metricsl_cols[METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
 
 meta_cols = ["t", "id"]
-
-cmap = dict(
-    zip(
-        response_cols + ["NA"],
-        ["#4CAF50", "#AED581", "#2196F3", "#9C27B0", "#F44336", "#90CAF9", "#9E9E9E"],
-    )
-)
 names = {
     (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
     (0.0, 1.0, 0.0, False): r"adaptive",
