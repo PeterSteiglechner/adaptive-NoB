@@ -173,7 +173,7 @@ metrics = metrics.drop(columns=["H_pers"])
 # %%
 
 fig, axs = plt.subplots(3, 1, sharex=True, sharey=False, figsize=(12 / 2.54, 6 / 2.54))
-for row, mu in enumerate([0.0, 0.005, 0.2]):
+for row, mu in enumerate([0.0, 0.005, 0.05]):
     df = pd.read_csv(
         f"simOut/sim_link_prob{link_prob:.2f}_init_w{init_w:.2f}_beta{beta:.2f}_rho{rho:.2f}_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
     ).query("t==100")
@@ -200,7 +200,7 @@ for row, mu in enumerate([0.0, 0.005, 0.2]):
     )
     axs[row].set_xlim(-1.04,1.04)
 axs[-1].text(0.02,0.95, r"each color = one pair of beliefs $(m,n)$", fontsize=smallfs, va="top", ha="left", transform=axs[-1].transAxes)
-fig.subplots_adjust(bottom=0.15, left=0.05, right=0.97, top=0.97)
+fig.subplots_adjust(bottom=0.18, left=0.05, right=0.97, top=0.97)
 plt.savefig("figs/AppendixFig_edgeweight_distributions.png", dpi=600)
 plt.savefig("figs/AppendixFig_edgeweight_distributions.pdf")
 # %%

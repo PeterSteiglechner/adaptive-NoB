@@ -30,32 +30,16 @@ plt.rcParams.update({"ytick.labelsize": smallfs})
 
 
 # %%
-names = {
-    (0.0, 0.0, 0.0, False): r"staticlow",
-    (0.5, 0.0, 0.0, False): r"statichigh",
-    (0.0, 1.0, 0.0, True): r"adaptive2static",
-    (0.0, 1.0, 0.0, False): r"adaptive",
-}
-namesTex = {
-    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.$)",
-    (0.5, 0.0, 0.0, False): r"static ($\omega_0=0.5$)",
-    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
-    (0.0, 1.0, 0.0, False): r"adaptive",
-}
+
 # %%
 
-s_exts = [0, 1, 2, 4, 8, 16]
 seeds = list(range(10))
 res = []
 mean_absedges = []
-param_combis = [
-    (0.0, 0.0, 0.0, False),
-    (0.5, 0.0, 0.0, False),
-    (0.0, 1.0, 0.0, False),
-    (0.0, 1.0, 0.0, True),
-]  # init_w, eps, mu, fixedBNatt=100
-for init_w, eps, mu, fixedBNat100 in param_combis:
-    for s in s_exts:
+for init_w, eps, mu, fixedBNat100 in list(namesTex.keys()):
+    if init_w==0.6:
+        continue
+    for s in PRESSURES:
         for seed in seeds:
             df = pd.read_csv(
                 f"simOut/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
@@ -454,7 +438,7 @@ pressurestrengthExample = 4
 T = 200
 
 fig, axs = plt.subplots(2,3, sharex=True, sharey=True, figsize=(16/2.54, 8/2.54))
-for pressurestrengthExample, ax in zip([0,1,2,4,8,16], axs.flatten()):
+for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
     ax_main = ax
     examplesimadaptive = pd.read_csv(
         f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
@@ -511,7 +495,7 @@ for pressurestrengthExample, ax in zip([0,1,2,4,8,16], axs.flatten()):
     ax_main.set_yticks([-1, 0, 1])
     if s_ext > 0:
         # ["#640000", "#850000", "#B20000", "#DE0000", "#FF0000"]
-        int_colors = dict(zip([1, 2, 4, 8, 16], [0.1, 0.175, 0.25, 0.325, 0.4]))
+        int_colors = dict(zip(PRESSURES, [0, 0.1, 0.175, 0.25, 0.325, 0.4]))
         y0, y1 = ax_main.get_ylim()
         xx = [100, 150]
         xx = [ttt for ttt in xx if ttt <= T]

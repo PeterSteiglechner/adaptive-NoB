@@ -22,7 +22,7 @@ ACTIVATION_MEMORY = 1  # tau: number of past steps over which belief changes are
 EDGE_DECAY = 0.0  # lambda: decay of edge weights (regularisation)
 
 TWO_PRESSURE_EVENTS = False  # if True: run to t=300, second pressure event at t=201-250
-SAVE_ALL_STEPS = False  # if True: save every time step of every agent (large!)
+SAVE_ALL_STEPS = True  # if True: save every time step of every agent (large!)
 OUTPUT_DIR = "simOut/"
 
 PRESSURE_STEPS = list(range(101, 151)) + (list(range(201, 251)) if TWO_PRESSURE_EVENTS else [])
@@ -440,18 +440,18 @@ if __name__ == "__main__":
     rho = 1.0 / 3.0
 
     # (init_w, eps, mu, fixedBNat100)
-    # network_configs = [
-    #     (0.0, 0.0, 0.0, False),  # static, low edge weights
-    #     (0.6, 0.0, 0.0, False),  # static, high edge weights
-    #     (0.0, 1.0, 0.0, True),  # adaptive until external pressure
-    #     (0.0, 1.0, 0.0, False),  # fully adaptive
-    # ]
+    network_configs = [
+        (0.0, 0.0, 0.0, False),  # static, low edge weights
+        (0.6, 0.0, 0.0, False),  # static, high edge weights
+        (0.0, 1.0, 0.0, True),  # adaptive until external pressure
+        (0.0, 1.0, 0.0, False),  # fully adaptive
+    ]
     # e.g. for a social-adaptation sweep:
-    network_configs = [(0.0, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]]
+    # network_configs = [(0.0, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]]
 
     # pressures = [0, 1, 2, 4, 8, 16]
-    pressures = [4]
-    seeds = list(range(0,100))
+    pressures = [1,2,8,16]
+    seeds = [1,2]#list(range(0,100))
 
     if SAVE_ALL_STEPS and len(seeds) > 10:
         print("...this will take very long. Reduce the number of seeds or set SAVE_ALL_STEPS to False. Aborting")

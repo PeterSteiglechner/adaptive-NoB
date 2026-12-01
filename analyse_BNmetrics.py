@@ -32,12 +32,6 @@ selected_metricsl_cols.remove("expectedInfluence_foc")
 selected_metricsl_cols[METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
 
 meta_cols = ["t", "id"]
-names = {
-    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
-    (0.0, 1.0, 0.0, False): r"adaptive",
-    (0.5, 0.0, 0.0, False): r"static ($\omega_0=0.5$)",
-    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
-}
 
 # ----------------------------------------------
 # -------    LOAD DATA
@@ -46,7 +40,7 @@ res = []
 mean_absedges = []
 init_w, eps, mu, fixedBNat100 = (0.0, 1.0, 0.0, False)
 res = pd.DataFrame()
-all_pressures = [0, 1, 2, 4, 8, 16] if mu==0 else [4]
+all_pressures = PRESSURES if mu==0 else [4]
 seeds = list(range(10))
 for s in all_pressures:
     for seed in seeds:
@@ -88,7 +82,7 @@ res = res.drop(columns=["H_pers"])
 # -------    PRINT TABLE
 # ----------------------------------------------
 t_eval = 95.5
-pressures = [1,2,4,8,16] if mu==0 else [4]
+pressures = PRESSURES.remove(0) if mu==0 else [4]
 for s_ext in pressures:
     print("% "
         +r"".join(["#"] * 50)
@@ -530,7 +524,7 @@ axs[0].legend(
 )
 for n, ty in enumerate(["rR-C", "R-r"]):
     ax = axs[n]
-    ss = ([1, 2, 4] if ty == "R-r" else [1, 2, 4, 8, 16]) if mu==0 else [4]
+    ss = ([1, 2, 4] if ty == "R-r" else PRESSURES.remove(0)) if mu==0 else [4]
     plot_df = combined.loc[(combined.type == ty) & (combined.s.isin(ss))].sort_values(
         "s", ascending=False
     )

@@ -93,3 +93,19 @@ belief_dimensions = [int(a) for a in range(10)]
 belief_columns = [str(int(a)) for a in belief_dimensions]
 edgelist = list(combinations(belief_dimensions, 2))
 edges_columns = [f"w{a}{b}" for a, b in edgelist]
+
+
+names = {
+    (0.0, 0.0, 0.0, False): r"staticlow",
+    (0.6, 0.0, 0.0, False): r"statichigh",
+    (0.0, 1.0, 0.0, True): r"adaptive2static",
+    (0.0, 1.0, 0.0, False): r"adaptive",
+}
+namesTex = {
+    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.$)",
+    (0.6, 0.0, 0.0, False): r"static ($\omega_0=0.6$)",
+    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
+    (0.0, 1.0, 0.0, False): r"adaptive",
+}
+
+PRESSURES = [0,1,2,4,8,16]

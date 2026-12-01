@@ -4,7 +4,7 @@
 #SBATCH -n 1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=8G
-#SBATCH --time=00:10:00
+#SBATCH --time=01:00:00
 #SBATCH --array=1-8               # 8 tasks x 300 sims each
 #SBATCH -o slurm-%A_%a.out
 #SBATCH -e slurm-%A_%a.err

@@ -40,23 +40,11 @@ normE = plt.Normalize(vmin=-1, vmax=1)
 cmap = plt.get_cmap("coolwarm")
 norm = plt.Normalize(vmin=-1, vmax=1)
 
-names = {
-    (0.0, 0.0, 0.0, False): r"staticlow",
-    (0.5, 0.0, 0.0, False): r"statichigh",
-    (0.0, 1.0, 0.0, False): r"adaptive",
-    (0.0, 1.0, 0.0, True): r"adaptive2static",
-}
-namesTex = {
-    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
-    (0.5, 0.0, 0.0, False): r"static ($\omega_0=0.5$)",
-    (0.0, 1.0, 0.0, False): r"adaptive",
-    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
-}
 
 
 # %%
-init_w = 0.0
-eps = 1.0
+init_w = 0.6
+eps = 0.0
 mu = 0.0
 fixedBNat100 = False
 seed = 2
