@@ -445,7 +445,7 @@ if __name__ == "__main__":
     # network_configs = [(0.2, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]]
 
     pressures = [0, 1, 2, 4, 8, 16]
-    seeds = list(range(0, 100))
+    seeds = list(range(0, 10))
 
     if SAVE_ALL_STEPS and len(seeds) > 10:
         print("...this will take very long. Reduce the number of seeds or set SAVE_ALL_STEPS to False. Aborting")
