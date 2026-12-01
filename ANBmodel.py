@@ -8,7 +8,6 @@ import multiprocessing
 import os
 from itertools import combinations
 
-import igraph as ig
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
