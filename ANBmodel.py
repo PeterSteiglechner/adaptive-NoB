@@ -22,7 +22,7 @@ ACTIVATION_MEMORY = 1  # tau: number of past steps over which belief changes are
 EDGE_DECAY = 0.0  # lambda: decay of edge weights (regularisation)
 
 TWO_PRESSURE_EVENTS = False  # if True: run to t=300, second pressure event at t=201-250
-SAVE_ALL_STEPS = False  # if True: save every time step of every agent (large!)
+SAVE_ALL_STEPS = True  # if True: save every time step of every agent (large!)
 OUTPUT_DIR = "simOut/"
 
 PRESSURE_STEPS = list(range(101, 151)) + (list(range(201, 251)) if TWO_PRESSURE_EVENTS else [])
@@ -160,12 +160,14 @@ def update_edge_weights(agent, eps, mu, contact_cooccurrence):
     Social adaptation pulls w_ij toward the contacts' mean co-occurrence x_i * x_j."""
     edge_weights = agent[EDGE_COLS]
     recent_changes = agent[CHANGE_COLS].reshape((ACTIVATION_MEMORY, N_BELIEFS)).mean(axis=0)
-    return (
+    return np.clip(
         edge_weights
         + eps * recent_changes[EDGE_ENDS[:, 0]] * recent_changes[EDGE_ENDS[:, 1]]
         + mu * (contact_cooccurrence - edge_weights)
-        - EDGE_DECAY * edge_weights
-    ).clip(a_min=-1,a_max=1)
+        - EDGE_DECAY * edge_weights, 
+        a_min=-1,
+        a_max=1
+        )
     
 # def update_edge_weights(agent, eps, mu, contact_mean_edges):
 #     """New edge weights: internal (Hebbian) adaptation + social adaptation - decay."""
@@ -229,11 +231,14 @@ def compute_network_metrics(agents):
     absA = np.abs(A)
 
     # weighted clustering coefficient (Onnela et al.)
-    absA_norm = absA / absA.max(axis=(1, 2), keepdims=True)
+    if (absA.max(axis=(1, 2), keepdims=True)>0).all():
+        absA_norm = (absA / absA.max(axis=(1, 2), keepdims=True))
+    else: 
+        absA_norm = absA
     absA_norm_cbrt = absA_norm ** (1 / 3)
     triangle_intensity = np.einsum("aij,ajk,aki->ai", absA_norm_cbrt, absA_norm_cbrt, absA_norm_cbrt)
     degrees = (absA > 0).sum(axis=2)  # (n_agents, M)
-    node_clustering = triangle_intensity / (degrees * (degrees - 1))
+    node_clustering =  triangle_intensity / (degrees * (degrees - 1)) if (degrees>1).all() else np.zeros_like(triangle_intensity) 
     clustering = np.nanmean(node_clustering, axis=1)
 
     # expected influence of the other beliefs on the focal belief
@@ -259,7 +264,7 @@ def compute_network_metrics(agents):
 def record_metrics(t, agents, contacts, params):
     """Compute all metrics and write them into the agent array (in place)."""
     personal, personal_focal, social, external = compute_dissonances(t, agents, contacts, params)
-    balanced_all, balanced_focal, conn_all, conn_focal, clustering, betw_focal, exp_infl = (
+    balanced_all, balanced_focal, conn_all, conn_focal, clustering, exp_infl = (
         compute_network_metrics(agents)
     )
     metrics = {
@@ -437,15 +442,15 @@ if __name__ == "__main__":
     # (init_w, eps, mu, fixedBNat100)
     network_configs = [
         (0.0, 0.0, 0.0, False),  # static, low edge weights
-        (0.5, 0.0, 0.0, False),  # static, high edge weights
+        (0.6, 0.0, 0.0, False),  # static, high edge weights
         (0.0, 1.0, 0.0, True),  # adaptive until external pressure
-        (0.5, 1.0, 0.0, False),  # fully adaptive
+        (0.0, 1.0, 0.0, False),  # fully adaptive
     ]
     # e.g. for a social-adaptation sweep:
     # network_configs = [(0.2, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]]
 
     pressures = [0, 1, 2, 4, 8, 16]
-    seeds = list(range(0, 10))
+    seeds = list(range(0,100))
 
     if SAVE_ALL_STEPS and len(seeds) > 10:
         print("...this will take very long. Reduce the number of seeds or set SAVE_ALL_STEPS to False. Aborting")

@@ -41,38 +41,39 @@ cmapS = dict(
     )
 )
 
+
 metric2title = dict(
     x_focal=r"$x_{foc}$",
-    extr_nonfoc=r"$|X_{non\text{-}foc}|$",
+    extremity_nonfoc=r"$|X_{non\text{-}foc}|$",
     n_nbs=r"$|\mathcal{K}|$",
-    absOm_tot=r"BN-$|\Omega|$",
-    absOm_foc=r"BN-$|\Omega_{foc}|$",
-    tb_tot=r"BN-$\alpha$",
-    tb_foc=r"BN-$\alpha_{foc}$",
-    clust=r"BN-clust",
+    connectedness_tot=r"BN-$|\Omega|$",
+    connectedness_foc=r"BN-$|\Omega_{foc}|$",
+    triBalance_tot=r"BN-$\alpha$",
+    triBalance_foc=r"BN-$\alpha_{foc}$",
+    clustering=r"BN-clust",
     # clust_foc=r"BN-clust$_{foc}$",
-    bc_foc=r"BN-centr$_{foc}$",
+    # bc_foc=r"BN-centr$_{foc}$",
     # bn_expected_influence = r"$\langle\delta x_{foc}\rangle$",
-    Hpersfoc=r"$D_\mathrm{BN\text{-}foc}$",
-    Hpersnonfoc=r"$D_\mathrm{BN\text{-}non\text{-}foc}$",
-    Hsoc=r"$D_{social}$",
+    H_pers_foc=r"$D_\mathrm{BN\text{-}foc}$",
+    H_pers_nonfoc=r"$D_\mathrm{BN\text{-}non\text{-}foc}$",
+    H_soc=r"$D_{social}$",
     # external_energy = r"$D_{ext}$",
     # energy = r"$D_{tot}$",
 )
 metric2titleVerb = dict(
     x_focal=r"focal belief",
-    extr_nonfoc=r"extremity non-focal beliefs",
+    extremity_nonfoc=r"extremity non-focal beliefs",
     n_nbs=r"nr social contacts",
-    absOm_tot=r"connectedness BN",
-    absOm_foc=r"connectedness focal BN",
-    tb_tot=r"balance BN",
-    tb_foc=r"balance focal BN",
-    clust=r"clustering BN",
+    connectedness_tot=r"connectedness BN",
+    connectedness_foc=r"connectedness focal BN",
+    triBalance_tot=r"balance BN",
+    triBalance_foc=r"balance focal BN",
+    clustering=r"clustering BN",
     # clust_foc=r"clustering focal BN",
-    bc_foc=r"centrality focal BN",
-    Hpersfoc=r"dissonance focal BN",
-    Hpersnonfoc=r"dissonance non-focal BN",
-    Hsoc=r"dissonance focal social",
+    # bc_foc=r"centrality focal BN",
+    H_pers_foc=r"dissonance focal BN",
+    H_pers_nonfoc=r"dissonance non-focal BN",
+    H_soc=r"dissonance focal social",
 )
 
 response_cols = [
@@ -90,56 +91,32 @@ belief_dimensions = [int(a) for a in range(10)]
 belief_columns = [str(int(a)) for a in belief_dimensions]
 edgelist = list(combinations(belief_dimensions, 2))
 edges_columns = [f"w{a}{b}" for a, b in edgelist]
-metric_cols = [
-    "n_nbs",
-    "Hpers",
-    "Hpersfoc",
-    "Hsoc",
-    "Hext",
-    "tb_tot",
-    "tb_foc",
-    "absOm_tot",
-    "absOm_foc",
-    "clust",
-    # "clust_foc",
-    "bc_foc",
-    "expI",
-    "x_focal",
-    "extr_nonfoc",
-]
-selected_metricsl_cols = [
-    "n_nbs",
-    "Hpersnonfoc",
-    "Hpersfoc",
-    "Hsoc",
-    "tb_tot",
-    "tb_foc",
-    "absOm_tot",
-    "absOm_foc",
-    "clust",
-    # "clust_foc",
-    "bc_foc",
-    "x_focal",
-    "extr_nonfoc",
-]
+METRIC_NAMES = [
+    "n_nbs", "H_pers", "H_pers_foc", "H_soc", "H_ext",
+    "triBalance_tot", "triBalance_foc", "connectedness_tot", "connectedness_foc", 
+    "clustering", "expectedInfluence_foc",
+    "x_focal", "extremity_nonfoc",
+]  # fmt: skip
 
 metrics_table_sort = [
         "x_focal",
-        "extr_nonfoc",
+        "extremity_nonfoc",
         "n_nbs",
-        "absOm_tot",
-        "absOm_foc",
-        "tb_tot",
-        "tb_foc",
-        "clust",
+        "connectedness_tot",
+        "connectedness_foc",
+        "triBalance_tot",
+        "triBalance_foc",
+        "clustering",
         # "clust_foc",
-        "bc_foc",
-        "Hpersfoc",
-        "Hpersnonfoc",
-        "Hsoc",
+        "H_pers_nonfoc",
+        "H_pers_foc",
+        "H_soc",
     ]
 
-
+selected_metricsl_cols = METRIC_NAMES.copy()
+selected_metricsl_cols.remove("H_ext")
+selected_metricsl_cols.remove("expectedInfluence_foc")
+selected_metricsl_cols[METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
 
 meta_cols = ["t", "id"]
 
@@ -150,10 +127,10 @@ cmap = dict(
     )
 )
 names = {
-    (0.2, 0.0, 0.0, False): r"static ($\omega_0=0.2$)",
-    (0.2, 1.0, 0.0, False): r"adaptive",
-    (0.8, 0.0, 0.0, False): r"static ($\omega_0=0.8$)",
-    (0.2, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
+    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
+    (0.0, 1.0, 0.0, False): r"adaptive",
+    (0.5, 0.0, 0.0, False): r"static ($\omega_0=0.5$)",
+    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
 }
 
 # ----------------------------------------------
@@ -161,10 +138,10 @@ names = {
 # ----------------------------------------------
 res = []
 mean_absedges = []
-init_w, eps, mu, fixedBNat100 = (0.2, 1.0, 0.0, False)
+init_w, eps, mu, fixedBNat100 = (0.0, 1.0, 0.0, False)
 res = pd.DataFrame()
 all_pressures = [0, 1, 2, 4, 8, 16] if mu==0 else [4]
-seeds = list(range(100))
+seeds = list(range(10))
 for s in all_pressures:
     for seed in seeds:
         df = pd.read_csv(
@@ -182,7 +159,7 @@ for s in all_pressures:
                 .dropna()
             )
 
-            vals = df.loc[df.t == t_eval][meta_cols + metric_cols].reset_index()
+            vals = df.loc[df.t == t_eval][meta_cols + METRIC_NAMES].reset_index()
             vals["response"] = None
             for col in response_cols:
                 vals.loc[
@@ -194,9 +171,9 @@ for s in all_pressures:
             res = pd.concat([res, vals])
 
 
-res["Hpersnonfoc"] = res.Hpers - res.Hpersfoc
-metric_cols[1] = "Hpersnonfoc"
-res = res.drop(columns=["Hpers"])
+res["H_pers_nonfoc"] = res.H_pers - res.H_pers_foc
+METRIC_NAMES[METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
+res = res.drop(columns=["H_pers"])
 
 
 # %%
@@ -243,12 +220,15 @@ for s_ext in pressures:
             )
             for r in negcols:
                 if r in props:
-                    print(
-                        f"${100*props[r]/summeNeg:.1f}\,\%$",
-                        end=" & ",
-                    )
+                    if summeNeg>0: 
+                        print(
+                            rf"${100*props[r]/summeNeg:.1f}\,\%$",
+                            end=" & ",
+                        )
+                    else:
+                        print("NA", end=" & ",)
                 else:
-                    print(f"${0.0:.1f}\,\%$ & ")
+                    print(rf"${0.0:.1f}\,\%$ & ")
             print("\\\\")
 
 
@@ -307,11 +287,11 @@ for s_ext in pressures:
             for r in negcols:
                 if r in props:
                     print(
-                        f"${100*props[r]/summeNeg:.1f}\,\%$",
+                        fr"${100*props[r]/summeNeg:.1f}\,\%$",
                         end=" & & &  ",
                     )
                 else:
-                    print(f"${0.0:.1f}\,\%$ & ")
+                    print(fr"${0.0:.1f}\,\%$ & ")
             print("\\\\")
 
 
@@ -451,12 +431,12 @@ import statsmodels.api as sm
 dependent_vars = [
     "n_nbs",
     # "tb_tot",
-    "tb_foc",
+    "triBalance_foc",
     # "absOm_tot",
-    "absOm_foc",
-    "clust",
+    "connectedness_foc",
+    "clustering",
     # "clust_foc",
-    'bc_foc',
+    # 'bc_foc',
     # 'extr_nonfoc'
 ]
 control_vars = ["x_focal"]
@@ -669,9 +649,9 @@ for n, ty in enumerate(["rR-C", "R-r"]):
         ax2 = ax.twiny()
         if metric2titleVerb["x_focal"] in plot_df.metric.values:
             print("control for x_focal")
-            plot_df = plot_df.loc[
-                ~(plot_df.metric == metric2titleVerb["x_focal"])
-            ].copy()
+            # plot_df = plot_df.loc[
+            #     ~(plot_df.metric == metric2titleVerb["x_focal"])
+            # ].copy()
 
         plot_df_reg = plot_df.dropna(subset=["coefficient"]).copy()
 

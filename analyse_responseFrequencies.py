@@ -48,28 +48,28 @@ cmap = dict(
     )
 )
 names = {
-    (0.2, 0.0, 0.0, False): r"staticlow",
-    (0.8, 0.0, 0.0, False): r"statichigh",
-    (0.2, 1.0, 0.0, True): r"adaptive2static",
-    (0.2, 1.0, 0.0, False): r"adaptive",
+    (0.0, 0.0, 0.0, False): r"staticlow",
+    (0.5, 0.0, 0.0, False): r"statichigh",
+    (0.0, 1.0, 0.0, True): r"adaptive2static",
+    (0.0, 1.0, 0.0, False): r"adaptive",
 }
 namesTex = {
-    (0.2, 0.0, 0.0, False): r"static ($\omega_0=0.2$)",
-    (0.8, 0.0, 0.0, False): r"static ($\omega_0=0.8$)",
-    (0.2, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
-    (0.2, 1.0, 0.0, False): r"adaptive",
+    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.$)",
+    (0.5, 0.0, 0.0, False): r"static ($\omega_0=0.5$)",
+    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
+    (0.0, 1.0, 0.0, False): r"adaptive",
 }
 # %%
 
 s_exts = [0, 1, 2, 4, 8, 16]
-seeds = list(range(20))
+seeds = list(range(10))
 res = []
 mean_absedges = []
 param_combis = [
-    (0.2, 0.0, 0.0, False),
-    (0.8, 0.0, 0.0, False),
-    (0.2, 1.0, 0.0, False),
-    (0.2, 1.0, 0.0, True),
+    (0.0, 0.0, 0.0, False),
+    (0.5, 0.0, 0.0, False),
+    (0.0, 1.0, 0.0, False),
+    (0.0, 1.0, 0.0, True),
 ]  # init_w, eps, mu, fixedBNatt=100
 for init_w, eps, mu, fixedBNat100 in param_combis:
     for s in s_exts:
@@ -148,7 +148,7 @@ sns.barplot(
 
 eps = 1.0
 mu = 0.0
-init_w = 0.2
+init_w = 0.0
 fixedBNat100 = False
 name = namesTex[(init_w, eps, mu, fixedBNat100)]
 fig, axs = plt.subplots(1, 2, sharex=True)
@@ -202,7 +202,7 @@ for ax in range(2, 5):
 for ax, eps, init_w, fixedBNat100 in zip(
     range(1, 5),
     [0.0, 0.0, 1.0, 1.0],
-    [0.2, 0.8, 0.2, 0.2],
+    [0.0, 0.5, 0.0, 0.0],
     [False, False, True, False],
 ):
     ax = axs[str(ax)]
@@ -405,7 +405,7 @@ axs["t"].text(135, -0.1, r"$\uparrow$", ha="center", fontsize=bigfs + 15)
 axs["t"].text(
     0.5,
     1.02,
-    rf"example simulation with {namesTex[((0.2, 1.0, 0.0, False))]} belief network, $s="
+    rf"example simulation with {namesTex[((0.0, 1.0, 0.0, False))]} belief network, $s="
     + f"{s_ext}{'$, smoothed' if window>0 else '$'}",
     transform=axs["t"].transAxes,
     ha="center",
