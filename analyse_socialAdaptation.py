@@ -16,6 +16,7 @@ import matplotlib.path as mpath
 import numpy as np
 import string
 import os
+from analyse_consts import *
 
 plt.rcParams.update({"font.size": 10})
 bigfs = 9
@@ -27,21 +28,6 @@ plt.rcParams.update({"legend.fontsize": smallfs})
 plt.rcParams.update({"xtick.labelsize": smallfs})
 plt.rcParams.update({"ytick.labelsize": smallfs})
 
-
-cmapS = dict(
-    zip(
-        [1, 2, 4, 8, 16],
-        [
-            (0.0000, 0.4470, 0.7410),  # | deep blue         |
-            (0.8500, 0.3250, 0.0980),  # | orange            |
-            (0.9290, 0.6940, 0.1250),
-            (0.4940, 0.1840, 0.5560),
-            (0.4660, 0.6740, 0.1880),
-            (0.3010, 0.7450, 0.9330),
-            (0.6350, 0.0780, 0.1840),
-        ],
-    )
-)
 
 
 def add_bracket_with_tick(fig, axs_list, mu_ax, mu_x, color="black"):
@@ -90,78 +76,11 @@ def add_bracket_with_tick(fig, axs_list, mu_ax, mu_x, color="black"):
     )
 
 
-metric2title = dict(
-    x_focal=r"$x_{foc}$",
-    extr_nonfoc=r"$|X_{non\text{-}foc}|$",
-    n_nbs=r"$|\mathcal{K}|$",
-    absOm_tot=r"BN-$|\Omega|$",
-    absOm_foc=r"BN-$|\Omega_{foc}|$",
-    tb_tot=r"BN-$\alpha$",
-    tb_foc=r"BN-$\alpha_{foc}$",
-    clust=r"BN-clust",
-    bc_foc=r"BN-centr$_{foc}$",
-    # bn_expected_influence = r"$\langle\delta x_{foc}\rangle$",
-    Hpersfoc=r"$D_\mathrm{BN\text{-}foc}$",
-    Hpersnonfoc=r"$D_\mathrm{BN\text{-}non\text{-}foc}$",
-    Hsoc=r"$D_{social}$",
-    # external_energy = r"$D_{ext}$",
-    # energy = r"$D_{tot}$",
-)
-metric2titleVerb = dict(
-    x_focal=r"focal belief",
-    extr_nonfoc=r"extremity non-focal beliefs",
-    n_nbs=r"nr social contacts",
-    absOm_tot=r"connectedness BN",
-    absOm_foc=r"connectedness focal BN",
-    tb_tot=r"balance BN",
-    tb_foc=r"balance focal BN",
-    clust=r"clustering BN",
-    bc_foc=r"centrality focal BN",
-    # bn_expected_influence = r"expected influence focal",
-    Hpersfoc=r"focal BN dissonance",
-    Hpersnonfoc=r"non-focal BN dissonance",
-    Hsoc=r"focal social dissonance",
-    # external_energy = r"focal external dissonance",
-    # energy = r"total dissonance",
-)
 
 # %%
-response_cols = [
-    "persistPos",
-    "nonpersistPos",
-    "compliant",
-    "resilient",
-    "resistant",
-    "latecompliant",
-]
-belief_dimensions = [int(a) for a in range(10)]
-belief_columns = [str(int(a)) for a in belief_dimensions]
-edgelist = list(combinations(belief_dimensions, 2))
-edges_columns = [f"w{a}{b}" for a, b in edgelist]
-metric_cols = [
-    "n_nbs",
-    "Hpers",
-    "Hpersfoc",
-    "Hsoc",
-    "Hext",
-    "tb_tot",
-    "tb_foc",
-    "absOm_tot",
-    "absOm_foc",
-    "clust",
-    "bc_foc",
-    "expI",
-    "x_focal",
-    "extr_nonfoc",
-]
+
 meta_cols = ["t", "id"]
 
-cmap = dict(
-    zip(
-        response_cols + ["NA"],
-        ["#4CAF50", "#AED581", "#2196F3", "#9C27B0", "#F44336", "#90CAF9", "#9E9E9E"],
-    )
-)
 pressures = [4]
 res = []
 metrics = pd.DataFrame()
@@ -169,7 +88,7 @@ metrics = pd.DataFrame()
 link_prob = 0.1
 beta = 3.0
 rho = 1.0 / 3.0
-init_w = 0.2
+init_w = 0.0
 fixedBNat100 = False
 param_combis = [
     [link_prob, init_w, beta, rho, eps, mu, fixedBNat100]
@@ -181,7 +100,7 @@ param_combis = [
 for link_prob, init_w, beta, rho, eps, mu, fixedBNat100 in param_combis:
     print(init_w, eps, mu, fixedBNat100)
     for s in pressures:
-        for seed in range(100):
+        for seed in range(10):
             df = pd.read_csv(
                 f"simOut/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
             )
@@ -201,7 +120,7 @@ for link_prob, init_w, beta, rho, eps, mu, fixedBNat100 in param_combis:
                 .dropna()
             )
 
-            vals = df.loc[df.t == 95.5][meta_cols + metric_cols]
+            vals = df.loc[df.t == 95.5][meta_cols + METRIC_NAMES]
             vals["response"] = None
             for col in response_cols:
                 vals.loc[df.loc[df.t == 95.5, col] == 1, "response"] = col
@@ -246,9 +165,9 @@ for c in [
     relres[c] = res[c]
 
 
-metrics["Hpersnonfoc"] = metrics.Hpers - metrics.Hpersfoc
-metric_cols[1] = "Hpersnonfoc"
-metrics = metrics.drop(columns=["Hpers"])
+metrics["H_pers_nonfoc"] = metrics.H_pers - metrics.H_pers_foc
+METRIC_NAMES[1] = "H_pers_nonfoc"
+metrics = metrics.drop(columns=["H_pers"])
 
 
 # %%
@@ -263,6 +182,7 @@ for row, mu in enumerate([0.0, 0.005, 0.2]):
         legend=False,
         ax=axs[row],
         alpha=0.4,
+        cut=0,         
     )
     axs[row].set_title(
         rf"$\mu={mu}$",
@@ -278,7 +198,7 @@ for row, mu in enumerate([0.0, 0.005, 0.2]):
     axs[row].vlines(
         init_w, 0, axs[row].get_ylim()[1], color="grey", zorder=-1, linestyles="--"
     )
-    axs[row].set_xlim(-6,6)
+    axs[row].set_xlim(-1.04,1.04)
 axs[-1].text(0.02,0.95, r"each color = one pair of beliefs $(m,n)$", fontsize=smallfs, va="top", ha="left", transform=axs[-1].transAxes)
 fig.subplots_adjust(bottom=0.15, left=0.05, right=0.97, top=0.97)
 plt.savefig("figs/AppendixFig_edgeweight_distributions.png", dpi=600)
@@ -386,15 +306,15 @@ sns.lineplot(
     err_kws={"alpha": 0.1},
 )
 
-selected_metrics = ["absOm_foc", "tb_foc", "clust"]
+selected_metrics = ["connectedness_foc", "triBalance_foc", "clustering"]
 
 metricsByMu = (
     metrics.loc[
         (metrics.eps == eps) & (metrics.init_w == init_w) & (metrics.s == s),
-        ["mu"] + metric_cols + ["seed", "id"],
+        ["mu"] + METRIC_NAMES + ["seed", "id"],
     ]
     .assign(mu=lambda df: pd.Categorical(df["mu"], categories=mus, ordered=True))
-    .melt(id_vars=["mu"], value_vars=metric_cols, var_name="metric", value_name="value")
+    .melt(id_vars=["mu"], value_vars=METRIC_NAMES, var_name="metric", value_name="value")
 )
 metricsByMu["mu"] = pd.Categorical(metricsByMu["mu"], categories=mus, ordered=True)
 
@@ -465,7 +385,8 @@ ax_mu.set_ylabel("relative response frequency")
 ax_mu.set_xlabel(r"social adaptation $\mu$ (log-scale)")
 ax_mu.set_ylim(-0.05, 1.05)
 ax_mu.set_xlim(-0.5, len(mus) - 0.5)
-ax_mu.set_yticklabels([rf"${int(x * 100):d}\,\%$" for x in ax_mu.get_yticks()])
+ax_mu.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(xmax=1))
+# ax_mu.set_yticklabels([rf"${int(x * 100):d}\,\%$" for x in ax_mu.get_yticks()])
 
 for i in [0.5, 2.5, 4.5, 6.5, 8.5]:
     ax_mu.fill_between(
@@ -588,10 +509,10 @@ sns.lineplot(
     metrics.loc[metrics.eps == eps],
     x="mu",
     color="k",
-    y="tb_foc",
+    y="triBalance_foc",
     marker="o",
     errorbar="sd",
-    label="tb_tot",
+    label="triBalance_tot",
 )
 
 plt.legend()
