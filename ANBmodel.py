@@ -1,7 +1,7 @@
 # %%
 """
 Adaptive Networks of Beliefs Model
-version 2026-06-01, Peter Steiglechner, steiglechner@csh.ac.at
+version 2026-12, Peter Steiglechner, steiglechner@csh.ac.at
 """
 
 import multiprocessing
@@ -13,29 +13,41 @@ import pandas as pd
 from joblib import Parallel, delayed
 
 # %% ------------------------------------------------------------------
-# FIXED PARAMETERS
+# STRUCTURAL PARAMETERS (global because they set array shapes / column layout)
+# Change them only through configure(), which recomputes everything derived from them.
 # ---------------------------------------------------------------------
-N_AGENTS = 100
-N_BELIEFS = 10  # beliefs per agent (M in the paper)
-FOCAL = 0  # index of the focal belief
-ACTIVATION_MEMORY = 1  # tau: number of past steps over which belief changes are averaged
+BASELINE_GLOBALS = dict(
+    N_AGENTS=100,          # N
+    N_BELIEFS=10,          # M
+    ACTIVATION_MEMORY=1,   # tau
+)
+
+META_NAMES = ["t", "id"]
+METRIC_NAMES = [
+    "n_nbs", "H_pers_nonfoc", "H_pers_foc", "H_soc", "H_ext",
+    "triBalance_tot", "triBalance_foc", "connectedness_tot", "connectedness_foc",
+    "clustering", "expectedInfluence_foc",
+    "x_focal", "extremity_nonfoc",
+]  # fmt: skip
+RESPONSE_NAMES = ["persistPos", "nonpersistPos", "compliant", "resilient", "resistant", "latecompliant"]
+FOCAL = 0
 EDGE_DECAY = 0.0  # lambda: decay of edge weights (regularisation)
 
 TWO_PRESSURE_EVENTS = False  # if True: run to t=300, second pressure event at t=201-250
-SAVE_ALL_STEPS = True  # if True: save every time step of every agent (large!)
-OUTPUT_DIR = "simOut/"
-
+SAVE_ALL_STEPS = False  # if True: save every time step of every agent (large!)
+OUTPUT_DIR = "simOut_sensAna/"
+ 
 PRESSURE_STEPS = list(range(101, 151)) + (list(range(201, 251)) if TWO_PRESSURE_EVENTS else [])
 PRESSURE_START = PRESSURE_STEPS[0]
-T_FINAL = 300 if TWO_PRESSURE_EVENTS else 200
-
+T_FINAL = 200 if not TWO_PRESSURE_EVENTS else 300
+ 
 # Windows over which each agent's beliefs are averaged to classify its response
 PRE_WINDOW = list(range(91, 101))  # just before the (first) event
 DURING_WINDOW = list(range(141, 151))  # end of the first event
 POST_WINDOW = list(range(191, 201))  # well after the first event
 DURING_WINDOW_2 = list(range(241, 251))  # second event
 POST_WINDOW_2 = list(range(291, 301))
-
+ 
 # Time steps at which metrics are recorded
 RECORDED_STEPS = (
     set(range(T_FINAL + 1))
@@ -43,50 +55,50 @@ RECORDED_STEPS = (
     else {0, 1, 100, 200, T_FINAL, *PRE_WINDOW, *DURING_WINDOW, *POST_WINDOW}
     | ({*DURING_WINDOW_2, *POST_WINDOW_2, 300} if TWO_PRESSURE_EVENTS else set())
 )
-
+ 
 BELIEF_VALUES = np.linspace(-1, 1, 21)  # possible values of a belief
 N_BELIEF_VALUES = len(BELIEF_VALUES)
 
-# %% ------------------------------------------------------------------
-# INDEXING HELPERS
-# ---------------------------------------------------------------------
-ALL_BELIEFS = list(range(N_BELIEFS))
-OTHER_BELIEFS = {b: [o for o in ALL_BELIEFS if o != b] for b in ALL_BELIEFS}
+def configure(**overrides):
+    """(Re)build all module-level quantities that depend on N_AGENTS, N_BELIEFS, ACTIVATION_MEMORY.
+    Unspecified values fall back to BASELINE_GLOBALS, so every call starts from a clean state."""
+    global N_AGENTS, N_BELIEFS, ACTIVATION_MEMORY
+    global ALL_BELIEFS, OTHER_BELIEFS, EDGES, EDGE_ENDS, EDGE_INDEX, EDGES_OF_BELIEF
+    global BELIEF_NAMES, EDGE_NAMES, ALL_NAMES, COL
+    global BELIEF_COLS, EDGE_COLS, CHANGE_COLS, N_OUTPUT_COLS, FOCAL_COL, NONFOCAL_COLS
 
-EDGES = list(combinations(ALL_BELIEFS, 2))  # undirected belief-belief pairs (i < j)
-EDGE_ENDS = np.array(EDGES)  # shape (n_edges, 2)
-EDGE_INDEX = {e: k for k, e in enumerate(EDGES)}
-EDGES_OF_BELIEF = {
-    b: [EDGE_INDEX[tuple(sorted((b, o)))] for o in OTHER_BELIEFS[b]] for b in ALL_BELIEFS
-}
+    unknown = set(overrides) - set(BASELINE_GLOBALS)
+    if unknown:
+        raise ValueError(f"Not a structural global: {unknown}. Allowed: {list(BASELINE_GLOBALS)}")
+    cfg = {**BASELINE_GLOBALS, **overrides}
+    N_AGENTS, N_BELIEFS, ACTIVATION_MEMORY = (
+        cfg["N_AGENTS"], cfg["N_BELIEFS"], cfg["ACTIVATION_MEMORY"]
+    )
 
-# %% ------------------------------------------------------------------
-# COLUMN LAYOUT of the agent array / output dataframe
-# [meta | metrics | responses | beliefs | edge weights | (stored belief changes)]
-# NOTE: these names are the CSV column names. Downstream analysis depends on them.
-# ---------------------------------------------------------------------
-META_NAMES = ["t", "id"]
-METRIC_NAMES = [
-    "n_nbs", "H_pers", "H_pers_foc", "H_soc", "H_ext",
-    "triBalance_tot", "triBalance_foc", "connectedness_tot", "connectedness_foc", 
-    "clustering", "expectedInfluence_foc",
-    "x_focal", "extremity_nonfoc",
-]  # fmt: skip
-RESPONSE_NAMES = ["persistPos", "nonpersistPos", "compliant", "resilient", "resistant", "latecompliant"]
-BELIEF_NAMES = [str(b) for b in ALL_BELIEFS]
-EDGE_NAMES = [f"w{i}{j}" for i, j in EDGES]
-ALL_NAMES = META_NAMES + METRIC_NAMES + RESPONSE_NAMES + BELIEF_NAMES + EDGE_NAMES
-COL = {name: i for i, name in enumerate(ALL_NAMES)}  # column name -> position in agent array
+    # indexing helpers
+    ALL_BELIEFS = list(range(N_BELIEFS))
+    OTHER_BELIEFS = {b: [o for o in ALL_BELIEFS if o != b] for b in ALL_BELIEFS}
+    EDGES = list(combinations(ALL_BELIEFS, 2))
+    EDGE_ENDS = np.array(EDGES)
+    EDGE_INDEX = {e: k for k, e in enumerate(EDGES)}
+    EDGES_OF_BELIEF = {
+        b: [EDGE_INDEX[tuple(sorted((b, o)))] for o in OTHER_BELIEFS[b]] for b in ALL_BELIEFS
+    }
 
-# Column positions in the agent array.
-# (kept as ranges on purpose: fancy indexing keeps summation order identical)
-BELIEF_COLS = range(len(META_NAMES + METRIC_NAMES + RESPONSE_NAMES), len(ALL_NAMES) - len(EDGE_NAMES))
-EDGE_COLS = range(BELIEF_COLS.stop, BELIEF_COLS.stop + len(EDGE_NAMES))
-CHANGE_COLS = range(EDGE_COLS.stop, EDGE_COLS.stop + ACTIVATION_MEMORY * N_BELIEFS)  # last tau belief changes
-N_OUTPUT_COLS = EDGE_COLS.stop  # change columns are not part of the output
-FOCAL_COL = BELIEF_COLS[FOCAL]
-NONFOCAL_COLS = [c for c in BELIEF_COLS if c != FOCAL_COL]
+    # column layout
+    BELIEF_NAMES = [str(b) for b in ALL_BELIEFS]
+    EDGE_NAMES = [f"w{i}{j}" for i, j in EDGES]
+    ALL_NAMES = META_NAMES + METRIC_NAMES + RESPONSE_NAMES + BELIEF_NAMES + EDGE_NAMES
+    COL = {name: i for i, name in enumerate(ALL_NAMES)}
+    BELIEF_COLS = range(len(META_NAMES + METRIC_NAMES + RESPONSE_NAMES), len(ALL_NAMES) - len(EDGE_NAMES))
+    EDGE_COLS = range(BELIEF_COLS.stop, BELIEF_COLS.stop + len(EDGE_NAMES))
+    CHANGE_COLS = range(EDGE_COLS.stop, EDGE_COLS.stop + ACTIVATION_MEMORY * N_BELIEFS)
+    N_OUTPUT_COLS = EDGE_COLS.stop
+    FOCAL_COL = BELIEF_COLS[FOCAL]
+    NONFOCAL_COLS = [c for c in BELIEF_COLS if c != FOCAL_COL]
 
+
+configure()  # baseline on import
 
 # %% ------------------------------------------------------------------
 # INITIALISATION
@@ -105,11 +117,12 @@ def init_agents(init_w):
     return agents
 
 
-def init_social_network(seed, link_prob):
+def init_social_network(seed, avg_nbs):
     """Erdos-Renyi graph. Returns, for each agent, the array of its contacts' ids.
     NOTE: this re-seeds the global RNG, so the simulation continues from the
     state right after the graph was drawn."""
     np.random.seed(seed)
+    link_prob = avg_nbs/N_AGENTS
     upper = np.triu(np.random.random((N_AGENTS, N_AGENTS)) <= link_prob, k=1)
     adjacency = upper | upper.T
     return [np.flatnonzero(adjacency[i]) for i in range(N_AGENTS)]
@@ -140,7 +153,8 @@ def update_beliefs(agent, pressure, beta, rho, summed_contact_beliefs, belief_or
     prior_beliefs = np.copy(agent[BELIEF_COLS])
     for belief in belief_order:
         if belief == FOCAL:  # only the focal belief is socially exchanged and targeted by pressure
-            pressure_field, social_field = pressure, rho * summed_contact_beliefs
+            pressure_field = pressure    # presurre to +1
+            social_field = rho * summed_contact_beliefs
         else:
             pressure_field, social_field = 0, 0
         probabilities = adoption_probabilities(belief, agent, pressure_field, social_field, beta)
@@ -247,12 +261,10 @@ def compute_network_metrics(agents):
     # # betweenness centrality of the focal belief (distance = 1 / |weight|)
     # dist_eps = 1e-6
     # graph = ig.Graph(n=N_BELIEFS, edges=EDGES, directed=False)
-
     # def focal_betweenness(a):
     #     w = absA[a, EDGE_ENDS[:, 0], EDGE_ENDS[:, 1]]
     #     distance = np.where(w > 0, 1.0 / (w + dist_eps), 1e9)
     #     return graph.betweenness(vertices=FOCAL, weights=distance.tolist(), directed=False)
-
     # betweenness_focal = np.array([focal_betweenness(a) for a in range(len(agents))])
 
     return (
@@ -269,7 +281,7 @@ def record_metrics(t, agents, contacts, params):
     )
     metrics = {
         "n_nbs": [len(c) for c in contacts],
-        "H_pers": personal,
+        "H_pers_nonfoc": np.array(personal) - np.array(personal_focal),
         "H_pers_foc": personal_focal,
         "H_soc": social,
         "H_ext": external,
@@ -366,7 +378,7 @@ def run_simulation(params):
     )  # fmt: skip
     np.random.seed(params["seed"])
     agents = init_agents(params["init_w"])
-    contacts = init_social_network(params["seed"], params["link_prob"])  # re-seeds, see above
+    contacts = init_social_network(params["seed"], params["avg_nbs"])  # re-seeds, see above
 
     record_metrics(0, agents, contacts, params)
     snapshots = np.copy(agents)
@@ -385,12 +397,13 @@ def run_simulation(params):
 
             if not edges_frozen:
                 if len(my_contacts) > 0:
-                    # contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)
-                    contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)                    
+                    # EALRY VERSION: contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)
+                    # contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)    
+                    contact_cooccurrence = mean_contact_cooccurrence(agents[my_contacts][:, BELIEF_COLS])  
                     mu_n = mu
                 else:
-                    contact_mean_edges, mu_n = 0, 0
-                agents[n, EDGE_COLS] = update_edge_weights(agents[n], eps, mu_n, contact_mean_edges)
+                    contact_cooccurrence, mu_n = 0, 0
+                agents[n, EDGE_COLS] = update_edge_weights(agents[n], eps, mu_n, contact_cooccurrence)
 
         agents[:, COL["t"]] = t
         if t in RECORDED_STEPS:
@@ -400,7 +413,7 @@ def run_simulation(params):
     return build_output(snapshots)
 
 
-def make_filename(params):
+def make_filename(params, outdir):
     parts = []
     for k, v in params.items():
         if k in ("seed", "ext_strength"):
@@ -412,74 +425,83 @@ def make_filename(params):
                 parts.append(k)
         else:
             parts.append(f"{k}{v:.2f}")
-    fname = OUTPUT_DIR + ("detailed/" if SAVE_ALL_STEPS else "") + "sim_" + "_".join(parts)
+    fname = outdir + "sim_" + "_".join(parts)
     fname += "_2events" if TWO_PRESSURE_EVENTS else ""
     fname += f"_lambda{EDGE_DECAY:.4f}" if EDGE_DECAY > 0 else ""
-    return fname
+    return fname + ("_detailed" if SAVE_ALL_STEPS else "") + ".csv"
 
 
-def run_one(params):
-    os.makedirs(OUTPUT_DIR + ("detailed/" if SAVE_ALL_STEPS else ""), exist_ok=True)
-    fname = make_filename(params)
-    if params["seed"] % 25 == 0:
-        print(fname + "...")
+def run_one(job):
+    """job = dict(exp_name=str, globals=structural overrides, params=run_simulation params)."""
+    configure(**job["globals"])  # first: sets array shapes for THIS job
+    params, exp_name = job["params"], job["exp_name"]
+
+    outdir = OUTPUT_DIR + ("detailed/" if SAVE_ALL_STEPS else "") + exp_name + "/"
+    os.makedirs(outdir, exist_ok=True)
+    fname = make_filename(params, outdir)
+    if os.path.exists(fname):  # allows restarting a killed array without redoing work
+        return fname
 
     out = run_simulation(params)
-    for k, v in params.items():
+    out["exp_name"] = exp_name
+    for k, v in {"N_AGENTS": N_AGENTS, "N_BELIEFS": N_BELIEFS,
+                 "ACTIVATION_MEMORY": ACTIVATION_MEMORY, **params}.items():
         out[k] = v
-    out.to_csv(fname + ("_detailed" if SAVE_ALL_STEPS else "") + ".csv")
+    out.to_csv(fname)
     return fname
 
 
 # %% ------------------------------------------------------------------
-# MAIN
+# JOB BUILDING (shared by the baseline script and the sensitivity script)
 # ---------------------------------------------------------------------
-if __name__ == "__main__":
-    link_prob = 10 / N_AGENTS
-    beta = 3.0
-    rho = 1.0 / 3.0
+BASE_PARAMS = dict(avg_nbs=10, beta=3.0, rho=1.0 / 3.0, init_w=0.2, eps=1.0, mu=0.0)
 
-    # (init_w, eps, mu, fixedBNat100)
-    network_configs = [
-        (0.0, 0.0, 0.0, False),  # static, low edge weights
-        (0.6, 0.0, 0.0, False),  # static, high edge weights
-        (0.0, 1.0, 0.0, True),  # adaptive until external pressure
-        (0.0, 1.0, 0.0, False),  # fully adaptive
-    ]
-    # e.g. for a social-adaptation sweep:
-    # network_configs = [(0.0, 1.0, mu, False) for mu in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]]
+# model variants: (name, overrides on BASE_PARAMS, fixedBNat100)
+CONFIGS = [
+    ("static_low",  dict(init_w=0.0, eps=0.0), False),   # paper: omega0 = 0.2
+    ("static_high", dict(init_w=0.6, eps=0.0), False),   # paper: omega0 = 0.8
+    ("adaptive_until_pressure", dict(), True),
+    ("adaptive_throughout",     dict(), False),
+]
 
-    # pressures = [0, 1, 2, 4, 8, 16]
-    pressures = [1,2,8,16]
-    seeds = [1,2]#list(range(0,100))
 
-    if SAVE_ALL_STEPS and len(seeds) > 10:
-        print("...this will take very long. Reduce the number of seeds or set SAVE_ALL_STEPS to False. Aborting")
-        quit()
+def build_jobs(experiments, configs, pressures, seeds):
+    """experiments: list of (exp_name, {param_or_global: value}) one-at-a-time changes."""
+    jobs = []
+    for exp_name, change in experiments:
+        g = {**BASELINE_GLOBALS, **{k: v for k, v in change.items() if k in BASELINE_GLOBALS}}
+        for cfg_name, cfg_over, fixed in configs:
+            is_static = cfg_name.startswith("static")
+            # static variants define their own init_w and eps=0 -> sweeping these is meaningless
+            if is_static and ("init_w" in change or "eps" in change or "mu" in change):
+                continue
+            p = {**BASE_PARAMS, **cfg_over,
+                 **{k: v for k, v in change.items() if k not in BASELINE_GLOBALS}}
+            for s in pressures:
+                for seed in seeds:
+                    jobs.append(dict(
+                        exp_name=f"{exp_name}/{cfg_name}",
+                        globals=g,
+                        params=dict(**p, fixedBNat100=fixed, ext_strength=s, seed=seed),
+                    ))
+    return jobs
 
-    jobs = [
-        dict(
-            link_prob=link_prob, init_w=init_w, beta=beta, rho=rho, eps=eps, mu=mu,
-            fixedBNat100=fixed, ext_strength=ext_strength, seed=seed,
-        )  # fmt: skip
-        for init_w, eps, mu, fixed in network_configs
-        for ext_strength in pressures
-        for seed in seeds
-    ]
 
-    # --- SLURM: array jobs. Each task takes an interleaved slice of all jobs.
-    # Falls back to task 0 of 1 (= everything) when run locally.
+def run_jobs(jobs):
+    """Runs jobs in parallel; slices them if running as a SLURM array."""
     task_id = int(os.environ.get("SLURM_ARRAY_TASK_ID", 0))
     task_min = int(os.environ.get("SLURM_ARRAY_TASK_MIN", task_id))
     n_tasks = int(os.environ.get("SLURM_ARRAY_TASK_COUNT", 1))
     jobs = jobs[(task_id - task_min) % n_tasks :: n_tasks]
-
-    # --- SLURM: use only the cores allocated to this job, not the whole node.
-    n_jobs = int(
-        os.environ.get("SLURM_CPUS_PER_TASK", max(1, multiprocessing.cpu_count() - 1))
-    )
+    n_jobs = int(os.environ.get("SLURM_CPUS_PER_TASK", max(1, multiprocessing.cpu_count() - 1)))
     print(f"array task {task_id}/{n_tasks}: {len(jobs)} sims on {n_jobs} workers")
+    Parallel(n_jobs=n_jobs)(delayed(run_one)(j) for j in jobs)
 
-    Parallel(n_jobs=n_jobs)(delayed(run_one)(p) for p in jobs)
 
-# %%
+# %% ------------------------------------------------------------------
+# MAIN: baseline only
+# ---------------------------------------------------------------------
+if __name__ == "__main__":
+    PRESSURES = [0, 1, 2, 4, 8, 16]
+    SEEDS = list(range(2))
+    run_jobs(build_jobs([("baseline", {})], CONFIGS, PRESSURES, SEEDS))

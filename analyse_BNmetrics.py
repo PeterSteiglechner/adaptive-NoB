@@ -14,22 +14,15 @@ from scipy.spatial.distance import pdist
 import os 
 import matplotlib.path as mpath
 import numpy as np
-from analyse_consts import * 
-plt.rcParams.update({"font.size": 10})
-bigfs = 9
-smallfs = 7
-plt.rcParams.update({"font.size": bigfs})
-plt.rcParams.update({"axes.titlesize": bigfs})
-plt.rcParams.update({"axes.labelsize": bigfs})
-plt.rcParams.update({"legend.fontsize": smallfs})
-plt.rcParams.update({"xtick.labelsize": smallfs})
-plt.rcParams.update({"ytick.labelsize": smallfs})
+import importlib
+import analyse_consts as C 
+importlib.reload(C)
 
 
-selected_metricsl_cols = METRIC_NAMES.copy()
+selected_metricsl_cols = C.METRIC_NAMES.copy()
 selected_metricsl_cols.remove("H_ext")
 selected_metricsl_cols.remove("expectedInfluence_foc")
-selected_metricsl_cols[METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
+selected_metricsl_cols[C.METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
 
 meta_cols = ["t", "id"]
 
@@ -40,8 +33,8 @@ res = []
 mean_absedges = []
 init_w, eps, mu, fixedBNat100 = (0.0, 1.0, 0.0, False)
 res = pd.DataFrame()
-all_pressures = PRESSURES if mu==0 else [4]
-seeds = list(range(10))
+all_pressures = C.PRESSURES if mu==0 else [4]
+seeds = list(range(100))
 for s in all_pressures:
     for seed in seeds:
         df = pd.read_csv(
@@ -53,15 +46,15 @@ for s in all_pressures:
         # groupishness = 0 if eps == 0 else dists.std() / dists.mean()
         for t_eval in [95.5, 145.5, 195.5]:
             responses = (
-                df.loc[df.t == t_eval][["id"] + response_cols]
+                df.loc[df.t == t_eval][["id"] + C.response_cols]
                 .melt(id_vars=["id"])
                 .replace({False: np.nan})
                 .dropna()
             )
 
-            vals = df.loc[df.t == t_eval][meta_cols + METRIC_NAMES].reset_index()
+            vals = df.loc[df.t == t_eval][meta_cols + C.METRIC_NAMES].reset_index()
             vals["response"] = None
-            for col in response_cols:
+            for col in C.response_cols:
                 vals.loc[
                     (df.loc[df.t == 95.5, col] == 1).reset_index()[col], "response"
                 ] = col
@@ -72,7 +65,7 @@ for s in all_pressures:
 
 
 res["H_pers_nonfoc"] = res.H_pers - res.H_pers_foc
-METRIC_NAMES[METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
+C.METRIC_NAMES[C.METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
 res = res.drop(columns=["H_pers"])
 
 
@@ -81,55 +74,53 @@ res = res.drop(columns=["H_pers"])
 # ----------------------------------------------
 # -------    PRINT TABLE
 # ----------------------------------------------
-t_eval = 95.5
-pressures = PRESSURES.remove(0) if mu==0 else [4]
-for s_ext in pressures:
-    print("% "
-        +r"".join(["#"] * 50)
-        + f"\n% time = {t_eval-4.5} - {t_eval+4.5}\n"
-        + "% "
-        +"".join(["#"] * 50)
-        + f"\n% s_ext = {s_ext}\n"
-        + "% "
-        +"".join(["#"] * 50)
-    )
-    print(" " + " & ".join([""] + negcols) + " & \\\\ \\hline")
-    for metric in metrics_table_sort:
-        print(fr"{metric2titleVerb[metric]} &  " , end="") # + f"{metric2title[metric]} &  "
-        for r in negcols:
-            for t_eval in [95.5]:
-                a = res.loc[(res.response == r) & (res.s == s_ext)& (res.t_eval == t_eval), metric]  # .mean()
-                if len(a) > 0:
-                    if abs(a.mean())>10:
-                        print(f"${a.mean():.1f} \\pm {a.std():.1f}$", end=" & ")
-                    else: 
-                        print(f"${a.mean():.2f} \\pm {a.std():.2f}$", end=" & ")
-                else:
-                    print(" ", end=" & ")
-        print("\\\\")
 
-        if metric == metrics_table_sort[-1]:
-            print(f"proportion &  ", end="")
-            props = res.loc[res.s == s_ext, "response"].value_counts() / (
-                len(res.id.unique()) * len(res.seed.unique())
-            )
-            summeNeg = (
-                props[negcols].sum()
-                if "resistant" in props
-                else props[["compliant", "resilient"]].sum()
-            )
-            for r in negcols:
-                if r in props:
-                    if summeNeg>0: 
-                        print(
-                            rf"${100*props[r]/summeNeg:.1f}\,\%$",
-                            end=" & ",
-                        )
-                    else:
-                        print("NA", end=" & ",)
-                else:
-                    print(rf"${0.0:.1f}\,\%$ & ")
-            print("\\\\")
+def fmt_mean_std(m, s):
+    if pd.isna(m):
+        return ""
+    d = 1 if abs(m) > 10 else 2
+    return rf"${m:.{d}f} \pm {s:.{d}f}$"
+
+def build_table(res, s_ext, t_eval):
+    # mean/std per response for all metrics at once
+    g = res[(res.s == s_ext) & (res.t_eval == t_eval)].groupby("response")[C.metrics_table_sort]
+    mean = g.mean().reindex(C.negcols)   # missing responses -> NaN -> ""
+    std = g.std().reindex(C.negcols)
+
+    table = pd.DataFrame(
+        {r: [fmt_mean_std(mean.at[r, m], std.at[r, m]) for m in C.metrics_table_sort]
+         for r in C.negcols},
+        index=[C.metric2titleVerb[m] for m in C.metrics_table_sort],
+    )
+
+    # proportion row
+    props = (
+        res.loc[res.s == s_ext, "response"].value_counts()
+        / (res.id.nunique() * res.seed.nunique())
+    )
+    neg = C.negcols if "resistant" in props.index else ["compliant", "resilient"]
+    total = props.reindex(neg, fill_value=0).sum()
+    props = props.reindex(C.negcols, fill_value=0)
+
+    table.loc["proportion"] = [
+        rf"${100 * props[r] / total:.1f}\,\%$" if total > 0 else "NA"
+        for r in C.negcols
+    ]
+    return table
+
+
+t_eval = 95.5
+pressures = C.PRESSURES[1:] if mu == 0 else [4]
+
+for s_ext in pressures:
+    bar = "% " + "#" * 50
+    print(f"{bar}\n% time = {t_eval-4.5} - {t_eval+4.5}\n{bar}\n% s_ext = {s_ext}\n{bar}")
+
+    table = build_table(res, s_ext, t_eval)
+    print(table.to_latex(
+        escape=False,                                  # keep $, \pm, \% as-is
+        column_format="l" + "c" * len(C.negcols),
+    ))
 
 
 # %%
@@ -139,77 +130,95 @@ for s_ext in pressures:
 # -------    PRINT CHANGE TABLE
 # ----------------------------------------------
 
-metric_change_table = []
-columns = ["metric", "response", "time", "s", "stat", "value"] 
-pressures = [4]
-for s_ext in pressures:
-    print(
-        "% Change over time"
-    )
-    print("% " + " & ".join([""] + negcols) + " & \\\\ \\hline")
-    for metric in metrics_table_sort:
-        print(f"  " + f"{metric2titleVerb[metric]} &  ", end="")
-        for r in negcols:
-            for t_eval in [95.5,145.5, 195.5]:
-                a = res.loc[(res.response.isin(negcols) if s_ext==0 else res.response==r) & (res.s == s_ext)& (res.t_eval == t_eval), metric]  # .mean()
-                if len(a) > 0:
-                    if abs(a.mean())>10:
-                        print(f"${a.mean():.1f} \\pm {a.std():.1f}$", end=" & ")
-                    else: 
-                        print(f"${a.mean():.2f} \\pm {a.std():.2f}$", end=" & ")
-                    metric_change_table.append([metric2title[metric], r, t_eval, s_ext, "mean", a.mean()])
-                    metric_change_table.append([metric2title[metric], r, t_eval, s_ext, "std", a.std()])
-                else:
-                    print(" ", end=" & ")
-                if r==negcols[-1]:
-                    aNoPress = res.loc[(res.s == 0)& (res.t_eval == t_eval), metric]  # .mean()
-                    if len(aNoPress)>0:
-                        if abs(aNoPress.mean())>10:
-                            print(f"${aNoPress.mean():.1f} \\pm {aNoPress.std():.1f}$", end=" & ")
-                        else: 
-                            print(f"${aNoPress.mean():.2f} \\pm {aNoPress.std():.2f}$", end=" & ")
-                        metric_change_table.append([metric2title[metric], "RRC", t_eval, 0, "mean", aNoPress.mean()])
-                        metric_change_table.append([metric2title[metric], "RRC", t_eval, 0, "std", aNoPress.std()])
-                    else:
-                        print(" ", end=" & ")
-        print("\\\\")
+def select(res, group, s_ext, t):
+    """Rows for one column group at one time. 'RRC' = the no-pressure reference (s == 0)."""
+    if group == "RRC":
+        mask = (res.s == 0) & (res.t_eval == t)
+    else:
+        mask = (res.response == group) & (res.s == s_ext) & (res.t_eval == t)
+    return res.loc[mask]
 
-        if metric == metrics_table_sort[-1]:
-            print(f"proportion &   ", end="")
-            props = res.loc[res.s == s_ext, "response"].value_counts() / (
-                len(res.id.unique()) * len(res.seed.unique())
-            )
-            summeNeg = (
-                props[negcols].sum()
-                if "resistant" in props
-                else props[["compliant", "resilient"]].sum()
-            )
-            for r in negcols:
-                if r in props:
-                    print(
-                        fr"${100*props[r]/summeNeg:.1f}\,\%$",
-                        end=" & & &  ",
-                    )
-                else:
-                    print(fr"${0.0:.1f}\,\%$ & ")
-            print("\\\\")
+def build_change_table(res, s_ext, times, C):
+    metrics = C.metrics_table_sort
+    groups = list(C.negcols) + ["RRC"]
+
+    # ---- compute stats once, feed both the long table and the LaTeX table
+    stats, long_rows = {}, []
+    for g in groups:
+        for t in times:
+            sub = select(res, g, s_ext, t)
+            if sub.empty:
+                continue
+            mean, std = sub[metrics].mean(), sub[metrics].std()
+            stats[(g, t)] = (mean, std)
+            s_val = 0 if g == "RRC" else s_ext
+            for m in metrics:
+                long_rows.append([C.metric2title[m], g, t, s_val, "mean", mean[m]])
+                long_rows.append([C.metric2title[m], g, t, s_val, "std", std[m]])
+
+    # ---- formatted table
+    columns = pd.MultiIndex.from_tuples(
+        [(g, f"{t:g}") for g in groups for t in times], names=[None, None]
+    )
+    table = pd.DataFrame(
+        "", index=[C.metric2titleVerb[m] for m in metrics], columns=columns
+    )
+    for (g, t), (mean, std) in stats.items():
+        table[(g, f"{t:g}")] = [fmt_mean_std(mean[m], std[m]) for m in metrics]
+
+    # ---- proportion row (value sits in the first time column of each group)
+    props = (
+        res.loc[res.s == s_ext, "response"].value_counts()
+        / (res.id.nunique() * res.seed.nunique())
+    )
+    neg = C.negcols if "resistant" in props.index else ["compliant", "resilient"]
+    total = props.reindex(neg, fill_value=0).sum()
+    table.loc["proportion"] = ""
+    for r in C.negcols:
+        p = props.get(r, 0.0)
+        table.loc["proportion", (r, f"{times[0]:g}")] = (
+            rf"${100 * p / total:.1f}\,\%$" if total > 0 else "NA"
+        )
+
+    return table, long_rows
+
+
+times = [95.5, 145.5, 195.5]
+pressures = [4]
+metric_change_table = []
+
+for s_ext in pressures:
+    print("% Change over time")
+    table, long_rows = build_change_table(res, s_ext, times, C)
+    metric_change_table += long_rows
+
+    print(table.to_latex(
+        escape=False,
+        column_format="l" + "c" * table.shape[1],
+        multicolumn_format="c",
+    ))
+
+metric_change_df = pd.DataFrame(
+    metric_change_table,
+    columns=["metric", "response", "time", "s", "stat", "value"],
+)
 
 
 #%%
 # metric_change_table = pd.DataFrame(metric_change_table, columns=columns)
-cmap["RRC"] = "darkgrey"
+C.cmapType["RRC"] = "darkgrey"
 ######## PLOT   #####
 
 s_ext = 4
 # melt res from wide (one col per metric) to long format
 plot_df = pd.concat([
-    res.loc[(res.s == s_ext)][["response", "t_eval", "seed"] + metrics_table_sort],
-    res.loc[(res.s == 0)][["response", "t_eval", "seed"] + metrics_table_sort].assign(response="RRC"),
+    res.loc[(res.s == s_ext)][["response", "t_eval", "seed"] + C.metrics_table_sort],
+    res.loc[(res.s == 0)][["response", "t_eval", "seed"] + C.metrics_table_sort].assign(response="RRC"),
 ]).melt(
     id_vars=["response", "t_eval", "seed"],
     var_name="metric", value_name="value"
 )
-plot_df["metric"] = plot_df["metric"].map(metric2titleVerb)
+plot_df["metric"] = plot_df["metric"].map(C.metric2titleVerb)
 
 g = sns.FacetGrid(
     plot_df,
@@ -226,8 +235,8 @@ g.map_dataframe(
     x="t_eval",
     y="value",
     hue="response",
-    palette=cmap,
-    hue_order=["RRC"]+negcols,
+    palette=C.cmapType,
+    hue_order=["RRC"]+C.negcols,
     errorbar="sd",        # seaborn computes mean ± sd directly from raw data
     marker="o",
     markersize=5,
@@ -235,9 +244,9 @@ g.map_dataframe(
     err_kws={"alpha": 0.1},
 )
 
-g.set_titles(col_template="{col_name}", size=smallfs, pad=2)
-g.set_axis_labels("", "", fontsize=smallfs)
-g.tick_params(labelsize=smallfs)
+g.set_titles(col_template="{col_name}", size=C.smallfs, pad=2)
+g.set_axis_labels("", "", fontsize=C.smallfs)
+g.tick_params(labelsize=C.smallfs)
 
 for ax in g.axes.flat:
     ax.yaxis.set_major_locator(plt.MaxNLocator(3))
@@ -248,16 +257,16 @@ for ax in g.axes.flat:
     ax.set_xticklabels(["before", "during", "after"])
     ax.yaxis.set_major_locator(plt.MaxNLocator(3, min_n_ticks=3))  # max 3 yticks
 # handles, labels = g.axes[0].get_legend_handles_labels()
-# g.figure.legend(handles, labels, title="response", fontsize=smallfs,
-#                 title_fontsize=smallfs, loc="lower center",
-#                 ncol=len(cmap), bbox_to_anchor=(0.5, -0.05))
+# g.figure.legend(handles, labels, title="response", fontsize=C.smallfs,
+#                 title_fontsize=C.smallfs, loc="lower center",
+#                 ncol=len(C.cmapType), bbox_to_anchor=(0.5, -0.05))
 g.figure.set_size_inches(16/2.54, 10/2.54)
 plt.subplots_adjust(hspace=0.3, wspace=0.3, left=0.06,right=0.99, top=0.95, bottom=0.06)
 
 ax = g.axes.flat[0]
-ax.text(153, 0.58, "compliant", color=cmap["compliant"], fontsize=smallfs, ha="left")
-ax.text(150, -0.5, "resilient", color=cmap["resilient"], fontsize=smallfs, ha="left", rotation=-55)
-ax.text(140, -0.7, "resistant", color=cmap["resistant"], fontsize=smallfs, ha="center", va="bottom" )
+ax.text(153, 0.58, "compliant", color=C.cmapType["compliant"], fontsize=C.smallfs, ha="left")
+ax.text(150, -0.5, "resilient", color=C.cmapType["resilient"], fontsize=C.smallfs, ha="left", rotation=-55)
+ax.text(140, -0.7, "resistant", color=C.cmapType["resistant"], fontsize=C.smallfs, ha="center", va="bottom" )
 import string
 for n, ax in enumerate(g.axes.flat):
     ax.text(
@@ -301,8 +310,8 @@ resBefore["noncompliant"] = np.nan
 resBefore.loc[resBefore.response.isin(["resistant", "resilient"]), "noncompliant"] = 1
 resBefore.loc[resBefore.response.isin(["compliant"]), "noncompliant"] = 0
 
-
-pressures = [1,2,4,8,16] if mu==0 else [4]
+C.PRESSURES = [0,1,2,4,8,16]
+pressures =  C.PRESSURES[1:] if mu==0 else [4]
 cds_df = []
 for s in pressures:
     res_s = resBefore.query(f"s=={s} and eps=={eps}")
@@ -317,7 +326,7 @@ for s in pressures:
         cds = cohens_d(group, base)
         for metric in selected_metricsl_cols:
             cds_df.append(
-                [s, metric2title[metric], metric2titleVerb[metric], ty, cds.loc[metric]]
+                [s, C.metric2title[metric],C.metric2titleVerb[metric], ty, cds.loc[metric]]
             )
 cohensd_df = pd.DataFrame(cds_df, columns=["s", "metricMath", "metric", "type", "d"])
 
@@ -347,7 +356,7 @@ for s in pressures:
     for ty in ["rR-C", "R-r"]:
         if not (ty=="R-r" and s>=8):
             df = resBefore.query(f"s=={s} and eps=={eps}")
-            label_map = dict(zip(response_cols, [np.nan] * 6))
+            label_map = dict(zip(C.response_cols, [np.nan] * 6))
             if ty == "R-r":
                 label_map["resistant"] = 1
                 label_map["resilient"] = 0
@@ -417,7 +426,7 @@ for s in pressures:
 
             coef_df = pd.concat([coef_df, coefs])
 
-coef_df["metric"] = coef_df.index.map(metric2titleVerb)
+coef_df["metric"] = coef_df.index.map(C.metric2titleVerb)
 
 
 combined = (
@@ -512,7 +521,7 @@ if showRegression:
 patch = mpatches.Patch(color="grey", label=r"Cohen's $d$")
 axs[0].legend(
     handles=[patch] if not showRegression else [patch, dotpatch],
-    fontsize=smallfs,
+    fontsize=C.smallfs,
     borderpad=0.25,
     handlelength=1,
     handleheight=0.5,
@@ -524,11 +533,11 @@ axs[0].legend(
 )
 for n, ty in enumerate(["rR-C", "R-r"]):
     ax = axs[n]
-    ss = ([1, 2, 4] if ty == "R-r" else PRESSURES.remove(0)) if mu==0 else [4]
+    ss = ([1, 2, 4] if ty == "R-r" else pressures) if mu==0 else [4]
     plot_df = combined.loc[(combined.type == ty) & (combined.s.isin(ss))].sort_values(
         "s", ascending=False
     )
-    metric_order = list(metric2titleVerb.values())[::-1]
+    metric_order = list(C.metric2titleVerb.values())[::-1]
     sns.barplot(
         plot_df,
         x="d",
@@ -537,7 +546,7 @@ for n, ty in enumerate(["rR-C", "R-r"]):
         hue_order=pressures[::-1],
         dodge=True,
         ax=ax,
-        palette=cmapS,
+        palette=C.cmapS,
         legend=False,
         zorder=10,
         order=metric_order,
@@ -547,10 +556,10 @@ for n, ty in enumerate(["rR-C", "R-r"]):
     )
     if showRegression:
         ax2 = ax.twiny()
-        if metric2titleVerb["x_focal"] in plot_df.metric.values:
+        if C.metric2titleVerb["x_focal"] in plot_df.metric.values:
             print("control for x_focal")
             # plot_df = plot_df.loc[
-            #     ~(plot_df.metric == metric2titleVerb["x_focal"])
+            #     ~(plot_df.metric ==C.metric2titleVerb["x_focal"])
             # ].copy()
 
         plot_df_reg = plot_df.dropna(subset=["coefficient"]).copy()
@@ -563,7 +572,7 @@ for n, ty in enumerate(["rR-C", "R-r"]):
 
         for hi, s_val in enumerate(hue_order):
             sub = plot_df_reg[plot_df_reg.s == s_val]
-            color = cmapS[s_val]
+            color = C.cmapS[s_val]
             for _, row in sub.iterrows():
                 y_pos = metric_positions.get(row["metric"])
                 if y_pos is None:
@@ -585,20 +594,20 @@ for n, ty in enumerate(["rR-C", "R-r"]):
                     capthick=0.8,
                     zorder=20,
                 )
-        ax2.set_xlabel("Regression Coefficient (dots)", fontsize=smallfs)
+        ax2.set_xlabel("Regression Coefficient (dots)", fontsize=C.smallfs)
     
         if diss:
             ax2.set_xlim(-1, 1)
         else:
             ax2.set_xlim(-3, 3)
-    ax.set_xlabel(r"Cohen's $d$ (bars)", fontsize=smallfs)
+    ax.set_xlabel(r"Cohen's $d$ (bars)", fontsize=C.smallfs)
     ax.set_title(
         (
             "\nResistant/Resilient vs. Compliant"
             if ty == "rR-C"
             else "\nResistant vs. Resilient"
         ),
-        fontsize=bigfs + 1,
+        fontsize=C.bigfs + 1,
     )
     ax.set_ylabel("")
     maxy = (
@@ -632,7 +641,7 @@ for n, ty in enumerate(["rR-C", "R-r"]):
                 ha="left",
                 va="center",
                 rotation=0,
-                fontsize=smallfs - 1,
+                fontsize=C.smallfs - 1,
                 arrowprops=dict(
                     arrowstyle="-",
                     lw=1,
@@ -644,7 +653,7 @@ for n, ty in enumerate(["rR-C", "R-r"]):
                 zorder=20,
             )
         if mu>0:
-            ax.text(1.8,len(selected_metricsl_cols)-2.15, rf"$s={4}$", color= cmapS[4])
+            ax.text(1.8,len(selected_metricsl_cols)-2.15, rf"$s={4}$", color= C.cmapS[4])
 
     ax.vlines([0], -0.5, nmetric + 0.5, lw=0.5, color="grey")
     xlim = 2.5
@@ -669,7 +678,7 @@ fig.subplots_adjust(
     left=0.23, top=0.82 if showRegression else 0.92, right=0.98, bottom=0.12
 )
 fname = (
-    f"figs/fig4_mu{mu}{names[(init_w,eps,mu,fixedBNat100)] if eps!=1 else ''}"
+    f"figs/fig4_mu{mu}{C.names[(init_w,eps,mu,fixedBNat100)] if eps!=1 else ''}"
 )
 
 if not os.path.isdir(fname.split("/")[0]):
@@ -680,7 +689,90 @@ plt.savefig(fname + ".pdf")
 # baseline{'staticBNafterBurnIn' if staticBNafterBurnIn else ''}{'_withDiss' if showRegression and diss else ''}
 
 # %%
+import os, re
+import numpy as np
+import pandas as pd
 
+def esc(s):
+    """Escape LaTeX special characters outside of $...$ math."""
+    parts = re.split(r"(\$[^$]*\$)", s)
+    return "".join(p if p.startswith("$") else re.sub(r"([&%#_])", r"\\\1", p) for p in parts)
+
+def num(x, nd=2):
+    return f"{x:.{nd}f}".replace("-", "$-$")
+
+def fmt_d(row):
+    return "--" if row is None or pd.isna(row["d"]) else num(row["d"])
+
+def fmt_coef(row):
+    """Regression coefficient [95% CI]; bold if the CI excludes zero. '--' if metric not in regression."""
+    if row is None or pd.isna(row["coefficient"]):
+        return "--"
+    txt = f'{num(row["coefficient"])} [{num(row["ci_low"])}, {num(row["ci_high"])}]'
+    if row["ci_low"] > 0 or row["ci_high"] < 0:
+        txt = rf"\textbf{{{txt}}}"
+    return txt
+
+def get_row(df, ty, s, metric):
+    sub = df.loc[(df.type == ty) & (df.s == s) & (df.metric == metric)]
+    return sub.iloc[0] if len(sub) else None
+
+def make_effect_table(combined, s=4, mu=0, caption="", label="tab:effectsize_differences",
+                      path=None,
+                      # same metric order as the old figure (top to bottom)
+                      metric_order=None,
+                      # same group boundaries as the old hlines: after rows 2, 3, 9 (top-down)
+                      group_breaks=(2, 3, 8),
+                      group_labels=("Belief extremity", "Social embeddedness",
+                                    "Belief-network structure", "Dissonance")):
+    metric_order = metric_order or list(C.metric2titleVerb.values())  # top-down order
+    bounds = [0, *group_breaks, len(metric_order)]
+
+    lines = [
+        r"\begin{table}[t]", r"\centering", r"\small",
+        rf"\caption{{{caption}}}", rf"\label{{{label}}}",
+        r"\begin{tabular}{lcccc}", r"\toprule",
+        r" & \multicolumn{2}{c}{Non-compliant vs.\ compliant} & \multicolumn{2}{c}{Resistant vs.\ resilient} \\",
+        r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
+        r"Metric & Cohen's $d$ & Regression coef.\ [95\% CI] & Cohen's $d$ & Regression coef.\ [95\% CI] \\",
+    ]
+    for g, (lo, hi) in enumerate(zip(bounds[:-1], bounds[1:])):
+        lines.append(r"\midrule")
+        lines.append(rf"\multicolumn{{5}}{{l}}{{\textit{{{group_labels[g]}}}}} \\")
+        for m in metric_order[lo:hi]:
+            r1 = get_row(combined, "rR-C", s, m)
+            r2 = get_row(combined, "R-r", s, m)
+            lines.append(rf"\hspace{{1em}}{esc(m)} & {fmt_d(r1)} & {fmt_coef(r1)} & {fmt_d(r2)} & {fmt_coef(r2)} \\")
+            # print("nonresistant-compliant: ", get_row(combined, "rR-C", s, m))
+            # print("Resistant-resilient: ", get_row(combined, "R-r", s, m))
+    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+
+    tex = "\n".join(lines)
+    if path:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(tex)
+    return tex
+
+# main text: s = 4
+caption = (r"Belief-network properties of non-compliant vs.\ compliant and resistant vs.\ resilient agents "
+           r"before the external pressure event ($s=4$; averages over $t=91$--$100$). "
+           r"Cohen's $d$ is positive if the property is higher for non-compliant (resistant) agents. "
+           r"Regression coefficients come from logistic regressions including the metrics with an entry "
+           r"(controlling for the focal belief); bold: 95\,\% CI excludes zero; ``--'': not included in the regression.")
+make_effect_table(combined, s=4, mu=mu, caption=caption,
+                  path=f"tables/effectsize_mu{mu}.tex")
+
+# appendix: one table per pressure strength (R-r rows show '--' for s without that comparison)
+if mu == 0:
+    for s_val in pressures:
+        make_effect_table(combined, s=s_val, mu=mu,
+                          caption=caption.replace("$s=4$", f"$s={s_val}$"),
+                          label=f"tab:effectsize_differences_s{s_val}",
+                          path=f"tables/effectsize_mu{mu}_s{s_val}.tex")
+
+print(f"output written to tables/effectsize_mu{mu}_s{s_val}.tex")
+#%%
 
 # %%
 
@@ -691,15 +783,15 @@ pressures = [0] if mu==0 else [4]
 
 for s, ax in zip(pressures, axs.flatten()):
     df = res.query(f"s=={s} and eps=={eps}")
-    a = df[selected_metricsl_cols].corr().loc[metrics_table_sort, metrics_table_sort]
-    a = a.rename(columns=metric2titleVerb, index=metric2titleVerb)
+    a = df[selected_metricsl_cols].corr().loc[C.metrics_table_sort, C.metrics_table_sort]
+    a = a.rename(columns=C.metric2titleVerb, index=C.metric2titleVerb)
     mask = np.triu(np.ones_like(a))
     sns.heatmap(a, ax=ax, cbar=False, cmap="coolwarm", vmin=-1,vmax=1, annot=True, fmt=".2f", annot_kws={'fontsize':6}, mask=mask, )
-    ax.set_xticklabels(ax.get_xticklabels(), fontsize=smallfs-1)
-    ax.set_yticklabels(ax.get_yticklabels(), fontsize=smallfs-1) 
+    ax.set_xticklabels(ax.get_xticklabels(), fontsize=C.smallfs-1)
+    ax.set_yticklabels(ax.get_yticklabels(), fontsize=C.smallfs-1) 
     ax.set_aspect("equal")
     # ax.set_title(fr"$s={s}$", y=0.9, x=0.45, va="top", fontsize=12)
-    ax.set_title("correlation of variables\nacross agents &\nsimulations\n"+f"at $t={int(df.t.unique()[0]-4.5)}-{int(df.t.unique()[0]+4.5)}$", y=0.9, x=0.8, va="top", fontsize=bigfs, ha="right")
+    ax.set_title("correlation of variables\nacross agents &\nsimulations\n"+f"at $t={int(df.t.unique()[0]-4.5)}-{int(df.t.unique()[0]+4.5)}$", y=0.9, x=0.8, va="top", fontsize=C.bigfs, ha="right")
     # Draw X on diagonal cells
     n = len(a)
     for i in range(n):
@@ -729,9 +821,15 @@ def greedy_uncorrelated_subset(corr_matrix, n):
     
     return selected
 
-metrics_considered = [metric2titleVerb[m] for m in ["x_focal", "n_nbs", "tb_tot", "tb_foc", "absOm_tot", "absOm_foc", "clust",  "bc_foc", "extr_nonfoc"]]
+metrics_considered = [C.metric2titleVerb[m] for m in ["x_focal", "n_nbs", "triBalance_tot", "triBalance_foc", "connectedness_tot", "connectedness_foc", "clustering", "extremity_nonfoc"]]
 chosen = greedy_uncorrelated_subset(a.loc[metrics_considered, metrics_considered], n=len(metrics_considered))
 
 print("best metrics: ", chosen)
-print("hand-chosen: ", [metric2title[m] for m in dependent_vars])
+print("hand-chosen: ", [C.metric2title[m] for m in dependent_vars])
+# %%
+
+
+import statsmodels.api as sm
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+
 # %%

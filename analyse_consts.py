@@ -79,12 +79,25 @@ response_cols = [
     "latecompliant",
 ]
 
-cmap = dict(
+cmapType = dict(
     zip(
         response_cols + ["NA"],
         ["#4CAF50", "#AED581", "#2196F3", "#9C27B0", "#F44336", "#90CAF9", "#9E9E9E"],
     )
 )
+import matplotlib as mpl
+cmapE = mpl.colors.LinearSegmentedColormap.from_list(
+    "edge_diverge",
+    [
+        (0.00, "#2ec4b6"),  # -1 : teal
+        (0.50, "#d0d0d0"),  #  0 : light grey
+        (1.00, "#f4a139"),  # +1 : amber-orange
+    ],
+)
+normE = plt.Normalize(vmin=-1, vmax=1)
+cmapN = plt.get_cmap("coolwarm")
+normN = plt.Normalize(vmin=-1, vmax=1)
+
 
 negcols = ["compliant", "resilient", "resistant"]
 
@@ -102,10 +115,27 @@ names = {
     (0.0, 1.0, 0.0, False): r"adaptive",
 }
 namesTex = {
-    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.$)",
+    (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
     (0.6, 0.0, 0.0, False): r"static ($\omega_0=0.6$)",
     (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
     (0.0, 1.0, 0.0, False): r"adaptive",
 }
 
 PRESSURES = [0,1,2,4,8,16]
+
+EXAMPLEAGENTS_SEED1 = [34, 53, 7] # resistant, resilient, compliant
+
+import matplotlib.pyplot as plt
+
+bigfs = 9
+smallfs = 7
+hugefs = 12
+plt.rcParams.update({"font.size": bigfs})
+plt.rcParams.update({"axes.titlesize": bigfs})
+plt.rcParams.update({"axes.labelsize": bigfs})
+plt.rcParams.update({"legend.fontsize": smallfs})
+plt.rcParams.update({"xtick.labelsize": smallfs})
+plt.rcParams.update({"ytick.labelsize": smallfs})
+
+
+focal = 0

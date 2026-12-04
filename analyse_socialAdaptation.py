@@ -107,10 +107,10 @@ for link_prob, init_w, beta, rho, eps, mu, fixedBNat100 in param_combis:
             #df = df.rename(columns={"bc":"bc_foc"})
             W = df.loc[df.t == 100, edges_columns].values
             nr_neg_edges = np.sum(W.flatten() < 0)
-            dists = pdist(W, metric="euclidean")
+            dists = pdist(W, metric="minkowski", p=1)  #pairwise dists of m obs in n-dim (edge_cols) space.
             groupishness = 0 if eps == 0 else dists.var() / dists.mean()
-            var = dists.std()
-            mean = dists.mean()
+            varPdist = dists.std()
+            meanPdist = dists.mean()
             k = -kurtosis(dists)
 
             responses = (
@@ -134,7 +134,7 @@ for link_prob, init_w, beta, rho, eps, mu, fixedBNat100 in param_combis:
                 + df.loc[df.t == 95.5][response_cols]
                 .sum(axis=0)[response_cols]
                 .to_list()
-                + [groupishness, mean, var, k, nr_neg_edges]
+                + [groupishness, meanPdist, varPdist, k, nr_neg_edges]
                 + [np.abs(df.loc[df.t == 100, edges_columns].values).mean()]
             )
 res = pd.DataFrame(
@@ -290,19 +290,19 @@ ax_metric.sharex(axs["mu"])
 res2 = res.loc[res.eps == eps].copy()
 res2["mu"] = pd.Categorical(res2["mu"], categories=mus, ordered=True)
 res2["mu_idx"] = res2["mu"].cat.codes
-res2.loc[res2.eps == eps, "meanR"] = res2.loc[res2.eps == eps, "mean"].transform(
+res2.loc[res2.eps == eps, "meanPdist_z"] = res2.loc[res2.eps == eps, "meanPdist"].transform(
     lambda x: (x - x.mean()) / x.std()
 )
 
 sns.lineplot(
     res2.loc[res2.eps == eps],
     x="mu_idx",
-    y="meanR",
+    y="meanPdist_z",
     color="#FF69B4",
     marker="o",
     errorbar="sd",
     ax=ax_metric,
-    label="heterogeneity BNs",
+    label="mean pairwise BN distance",
     err_kws={"alpha": 0.1},
 )
 
@@ -319,7 +319,7 @@ metricsByMu = (
 metricsByMu["mu"] = pd.Categorical(metricsByMu["mu"], categories=mus, ordered=True)
 
 df_plot = metricsByMu[metricsByMu["metric"].isin(selected_metrics)].copy()
-df_plot["value_norm"] = df_plot.groupby("metric")["value"].transform(
+df_plot["value_z"] = df_plot.groupby("metric")["value"].transform(
     lambda x: (x - x.mean()) / x.std()
 )
 df_plot["mu_idx"] = df_plot["mu"].cat.codes
@@ -328,7 +328,7 @@ for m in selected_metrics:
     sns.lineplot(
         data=df_plot[df_plot["metric"] == m],
         x="mu_idx",
-        y="value_norm",
+        y="value_z",
         marker="o",
         errorbar="sd",
         ax=ax_metric,

@@ -12,39 +12,27 @@ import xarray as xr
 import matplotlib as mpl
 import matplotlib.patches as mpatches
 from scipy.spatial.distance import pdist
-
 import matplotlib.path as mpath
 import numpy as np
 import os
-from analyse_consts import * 
-
-plt.rcParams.update({"font.size": 10})
-bigfs = 9
-smallfs = 7
-plt.rcParams.update({"font.size": bigfs})
-plt.rcParams.update({"axes.titlesize": bigfs})
-plt.rcParams.update({"axes.labelsize": bigfs})
-plt.rcParams.update({"legend.fontsize": smallfs})
-plt.rcParams.update({"xtick.labelsize": smallfs})
-plt.rcParams.update({"ytick.labelsize": smallfs})
-
+import analyse_consts as C 
+import importlib 
+importlib.reload(C)
 
 # %%
 
 # %%
 
-seeds = list(range(10))
+seeds = list(range(100))
 res = []
 mean_absedges = []
-for init_w, eps, mu, fixedBNat100 in list(namesTex.keys()):
-    if init_w==0.6:
-        continue
-    for s in PRESSURES:
+for init_w, eps, mu, fixedBNat100 in list(C.namesTex.keys()):
+    for s in C.PRESSURES:
         for seed in seeds:
             df = pd.read_csv(
                 f"simOut/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
             )
-            W = df.loc[df.t == 100, edges_columns].values
+            W = df.loc[df.t == 100, C.edges_columns].values
             dists = pdist(W, metric="cityblock")
             groupishness = 0 if eps == 0 else dists.std() / dists.mean()
             std_focal = df.loc[df.t == 100, "0"].std()
@@ -61,10 +49,10 @@ for init_w, eps, mu, fixedBNat100 in list(namesTex.keys()):
                     mu,
                     s,
                     fixedBNat100,
-                    namesTex[(init_w, eps, mu, fixedBNat100)],
+                    C.namesTex[(init_w, eps, mu, fixedBNat100)],
                 ]
-                + df.loc[df.t == 95.5][response_cols]
-                .sum(axis=0)[response_cols]
+                + df.loc[df.t == 95.5][C.response_cols]
+                .sum(axis=0)[C.response_cols]
                 .to_list()
                 + [groupishness, std_focal, nr_negs]
             )
@@ -76,16 +64,16 @@ for init_w, eps, mu, fixedBNat100 in list(namesTex.keys()):
                     mu,
                     s,
                     fixedBNat100,
-                    namesTex[(init_w, eps, mu, fixedBNat100)],
+                    C.namesTex[(init_w, eps, mu, fixedBNat100)],
                 ]
-                + [np.abs(df.loc[df.t == 100, edges_columns].values).mean()]
-                + [df.loc[df.t == 100, edges_columns].values.mean()]
+                + [np.abs(df.loc[df.t == 100, C.edges_columns].values).mean()]
+                + [df.loc[df.t == 100, C.edges_columns].values.mean()]
             )
 
 res = pd.DataFrame(
     res,
     columns=["init_w", "eps", "mu", "s_ext", "fixedBNat100", "name"]
-    + response_cols
+    + C.response_cols
     + ["groupishness", "std_focal", "nr_negs"],
 )
 # %%
@@ -117,17 +105,17 @@ eps = 1.0
 mu = 0.0
 init_w = 0.0
 fixedBNat100 = False
-name = namesTex[(init_w, eps, mu, fixedBNat100)]
+name = C.namesTex[(init_w, eps, mu, fixedBNat100)]
 fig, axs = plt.subplots(1, 2, sharex=True)
 sns.stripplot(
-    res.query(f"name=='{name}'")[response_cols + ["s_ext"]].melt(
+    res.query(f"name=='{name}'")[C.response_cols + ["s_ext"]].melt(
         id_vars=["s_ext"], var_name="response", value_name="count"
     ),
     hue="response",
     x="s_ext",
     y="count",
     dodge=True,
-    palette=cmap,
+    palette=C.cmapType,
     ax=axs[0],
 )
 
@@ -145,7 +133,7 @@ sns.stripplot(
     x="s_ext",
     y="count",
     dodge=True,
-    palette=cmap,
+    palette=C.cmapType,
     ax=axs[1],
 )
 fig.suptitle(
@@ -169,7 +157,7 @@ for ax in range(2, 5):
 for ax, eps, init_w, fixedBNat100 in zip(
     range(1, 5),
     [0.0, 0.0, 1.0, 1.0],
-    [0.0, 0.5, 0.0, 0.0],
+    [0.0, 0.6, 0.0, 0.0],
     [False, False, True, False],
 ):
     ax = axs[str(ax)]
@@ -185,7 +173,7 @@ for ax, eps, init_w, fixedBNat100 in zip(
         x="s_ext_log2",
         hue="response",
         y="normalized_count",
-        palette=cmap,
+        palette=C.cmapType,
         hue_order=["compliant", "resilient", "resistant"],
         legend=False,
         fliersize=0,
@@ -200,7 +188,7 @@ for ax, eps, init_w, fixedBNat100 in zip(
         hue="response",
         y="normalized_count",
         jitter=True,
-        palette=cmap,
+        palette=C.cmapType,
         hue_order=["compliant", "resilient", "resistant"],
         legend=False,
         size=2,
@@ -222,7 +210,7 @@ for ax, eps, init_w, fixedBNat100 in zip(
         hue="response",
         y="normalized_count",
         jitter=True,
-        palette=cmap,
+        palette=C.cmapType,
         hue_order=["compliant", "resilient", "resistant"],
         legend=False,
         size=4,
@@ -236,10 +224,10 @@ for ax, eps, init_w, fixedBNat100 in zip(
         ax.fill_between(
             [i, i + 1], [-0.05, -0.05], [1.05, 1.05], color="gainsboro", zorder=-1
         )
-    ax.set_ylabel("relative response frequency", fontsize=bigfs, va="center")
+    ax.set_ylabel("response frequency", fontsize=C.bigfs, va="center")
     ax.set_title(
-        namesTex[(init_w, eps, mu, fixedBNat100)],
-        fontsize=bigfs,
+        C.namesTex[(init_w, eps, mu, fixedBNat100)],
+        fontsize=C.bigfs,
         x=0.98,
         y=0.99,
         ha="right",
@@ -262,7 +250,7 @@ axs["1"].text(
     "1 dot = 1 simulation",
     ha="right",
     va="center",
-    fontsize=smallfs,
+    fontsize=C.smallfs,
     color="k",
 )
 ax_main = axs["t"]
@@ -298,7 +286,8 @@ for aaa in df_pivot.columns:
             1,
         ),
     )
-agents = dict(zip(["resistant", "resilient", "compliant"], [4, 53, 16]))
+    
+agents = dict(zip(["resistant", "resilient", "compliant"], C.EXAMPLEAGENTS_SEED1))#
 for name in ["resistant", "resilient", "compliant"]:
     i = examplesimadaptive.loc[examplesimadaptive[name] == 1, "id"]
     if len(i) > 0:
@@ -308,7 +297,7 @@ for name in ["resistant", "resilient", "compliant"]:
             ax=ax_main,
             lw=2,
             ls="-",
-            color=cmap[name],
+            color=C.cmapType[name],
             alpha=0.8,
             legend=False,
             label="_",
@@ -353,7 +342,7 @@ for (x, y), type in zip(
 ):
     bboxprops = dict(
         boxstyle="round",
-        facecolor=cmap[type],
+        facecolor=C.cmapType[type],
         edgecolor="white",
         alpha=0.8,
     )
@@ -365,19 +354,19 @@ for (x, y), type in zip(
         va="center",
         ha="left",
         bbox=bboxprops,
-        fontsize=bigfs,
+        fontsize=C.bigfs,
     )
-axs["t"].text(125, -0.1, "external\npressure", ha="center", fontsize=bigfs)
-axs["t"].text(135, -0.1, r"$\uparrow$", ha="center", fontsize=bigfs + 15)
+axs["t"].text(125, -0.1, "external\npressure", ha="center", fontsize=C.bigfs)
+axs["t"].text(135, -0.1, r"$\uparrow$", ha="center", fontsize=C.bigfs + 15)
 axs["t"].text(
     0.5,
     1.02,
-    rf"example simulation with {namesTex[((0.0, 1.0, 0.0, False))]} belief network, $s="
+    rf"example simulation with {C.namesTex[((0.0, 1.0, 0.0, False))]} belief network, $s="
     + f"{s_ext}{'$, smoothed' if window>0 else '$'}",
     transform=axs["t"].transAxes,
     ha="center",
     va="bottom",
-    fontsize=bigfs,
+    fontsize=C.bigfs,
 )
 # fig.set_facecolor("pink")
 
@@ -387,7 +376,7 @@ axs["t"].text(
     "agents with\n" + r"$x_\mathrm{foc}<0$",
     va="center",
     ha="right",
-    fontsize=bigfs,
+    fontsize=C.bigfs,
 )
 e1 = mpl.patches.Arc(
     (95.5, -0.7), 10, 1.4, angle=0, linewidth=1, fill=False, zorder=10, color="k"
@@ -402,7 +391,7 @@ for n, ax in enumerate([axs["t"]] + [axs[f"{i}"] for i in ["1", "2", "3", "4"]])
         0.0 if n == 0 else 0,
         1.02,
         string.ascii_uppercase[n],
-        fontsize=12,
+        fontsize=C.hugefs,
         fontdict={"weight": "bold"},
         va="bottom",
         ha="left",
@@ -431,14 +420,17 @@ pd.DataFrame(
 
 # %%
 
-seed_for_agents = 14
+seed_for_agents = 5
 np.random.seed(seed_for_agents)
-seedExample = 1
-pressurestrengthExample = 4
+seedExample = 2
+pressurestrengthExample = 0
 T = 200
+init_w=0.0
+eps = 1.0
+mu = 0.0
 
 fig, axs = plt.subplots(2,3, sharex=True, sharey=True, figsize=(16/2.54, 8/2.54))
-for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
+for pressurestrengthExample, ax in zip(C.PRESSURES, axs.flatten()):
     ax_main = ax
     examplesimadaptive = pd.read_csv(
         f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
@@ -472,21 +464,22 @@ for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
                 1,
             ),
         )
-    agents = dict(zip(["resistant", "resilient", "compliant"], [None, None, None]))
-    for name in ["resistant", "resilient", "compliant"]:
-        i = examplesimadaptive.loc[examplesimadaptive[name] == 1, "id"]
-        if len(i) > 0:
-            i = agents[name] if agents[name] else i.sample().values
-            print(name, i)
-            df_pivot.loc[:, i].plot(
-                ax=ax_main,
-                lw=1,
-                ls="-",
-                color=cmap[name],
-                alpha=0.8,
-                legend=False,
-                label="_",
-            )
+    if s_ext>0:
+        agents = dict(zip(["resistant", "resilient", "compliant"], [None, 60 if s_ext>1 else None, 52 if s_ext>1 else None]))
+        for name in ["resistant", "resilient", "compliant"]:
+            i = examplesimadaptive.loc[examplesimadaptive[name] == 1, "id"]
+            if len(i) > 0:
+                i = agents[name] if agents[name] else i.sample().values
+                print(name, i)
+                df_pivot.loc[:, i].plot(
+                    ax=ax_main,
+                    lw=1,
+                    ls="-",
+                    color=C.cmapType[name],
+                    alpha=0.8,
+                    legend=False,
+                    label="_",
+                )
     ax_main.set_xlabel("time")
     ax_main.set_ylabel(r"focal belief $x_\mathrm{foc}$", va="center")
     ax_main.set_clip_on(False)
@@ -495,7 +488,7 @@ for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
     ax_main.set_yticks([-1, 0, 1])
     if s_ext > 0:
         # ["#640000", "#850000", "#B20000", "#DE0000", "#FF0000"]
-        int_colors = dict(zip(PRESSURES, [0, 0.1, 0.175, 0.25, 0.325, 0.4]))
+        int_colors = dict(zip(C.PRESSURES, [0, 0.1, 0.175, 0.25, 0.325, 0.4]))
         y0, y1 = ax_main.get_ylim()
         xx = [100, 150]
         xx = [ttt for ttt in xx if ttt <= T]
@@ -510,9 +503,9 @@ for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
                 lw=0,
             )
     if pressurestrengthExample==16:
-        ax_main.text(125, -0.7, "external\npressure", ha="center", fontsize=bigfs)
+        ax_main.text(125, -0.7, "external\npressure", ha="center", fontsize=C.bigfs)
     if pressurestrengthExample>0:
-        ax_main.text(125, -0.1, r"$\uparrow$", ha="center", fontsize=bigfs + 12)
+        ax_main.text(125, -0.1, r"$\uparrow$", ha="center", fontsize=C.bigfs + 12)
     ax_main.text(
         0.5,
         1.02,
@@ -521,7 +514,7 @@ for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
         transform=ax_main.transAxes,
         ha="center",
         va="bottom",
-        fontsize=bigfs,
+        fontsize=C.bigfs,
     )
     # fig.set_facecolor("pink")
 
@@ -532,7 +525,7 @@ for pressurestrengthExample, ax in zip(PRESSURES, axs.flatten()):
             "agents with\n" + r"$x_\mathrm{foc}<0$",
             va="center",
             ha="right",
-            fontsize=bigfs,
+            fontsize=C.bigfs,
         )
         e1 = mpl.patches.Arc(
             (95.5, -0.7), 10, 1.4, angle=0, linewidth=1, fill=False, zorder=10, color="k"
@@ -547,7 +540,7 @@ for n, ax in enumerate(axs.flatten()):
         0.0 if n == 0 else 0,
         1.02,
         string.ascii_uppercase[n],
-        fontsize=12,
+        fontsize=C.hugefs,
         fontdict={"weight": "bold"},
         va="bottom",
         ha="left",
