@@ -8,7 +8,7 @@ SWEEPS = {
     "N_AGENTS":          [50, 200],
     "N_BELIEFS":         [5, 15],
     "ACTIVATION_MEMORY": [2, 5],
-    "avg_nbs":           [5, 15],       # p = 0.05, 0.2 at N=100
+    "avg_nbs":           [5, 15],  
     "beta":              [1.0, 2.0, 4.0, 5.0],
     "eps":               [0.5, 2.0],
     "init_w":            [0.0, 0.6],

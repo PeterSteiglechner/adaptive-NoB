@@ -34,8 +34,8 @@ FOCAL = 0
 EDGE_DECAY = 0.0  # lambda: decay of edge weights (regularisation)
 
 TWO_PRESSURE_EVENTS = False  # if True: run to t=300, second pressure event at t=201-250
-SAVE_ALL_STEPS = False  # if True: save every time step of every agent (large!)
-OUTPUT_DIR = "simOut_sensAna/"
+SAVE_ALL_STEPS = True  # if True: save every time step of every agent (large!)
+OUTPUT_DIR = "simOut/"
  
 PRESSURE_STEPS = list(range(101, 151)) + (list(range(201, 251)) if TWO_PRESSURE_EVENTS else [])
 PRESSURE_START = PRESSURE_STEPS[0]
@@ -454,12 +454,12 @@ def run_one(job):
 # %% ------------------------------------------------------------------
 # JOB BUILDING (shared by the baseline script and the sensitivity script)
 # ---------------------------------------------------------------------
-BASE_PARAMS = dict(avg_nbs=10, beta=3.0, rho=1.0 / 3.0, init_w=0.2, eps=1.0, mu=0.0)
+BASE_PARAMS = dict(avg_nbs=10, beta=3.0, rho=1.0 / 3.0, init_w=0.0, eps=1.0, mu=0.0)
 
 # model variants: (name, overrides on BASE_PARAMS, fixedBNat100)
 CONFIGS = [
-    ("static_low",  dict(init_w=0.0, eps=0.0), False),   # paper: omega0 = 0.2
-    ("static_high", dict(init_w=0.6, eps=0.0), False),   # paper: omega0 = 0.8
+    ("static_low",  dict(init_w=0.0, eps=0.0), False),   
+    ("static_high", dict(init_w=0.6, eps=0.0), False),   
     ("adaptive_until_pressure", dict(), True),
     ("adaptive_throughout",     dict(), False),
 ]
@@ -503,5 +503,5 @@ def run_jobs(jobs):
 # ---------------------------------------------------------------------
 if __name__ == "__main__":
     PRESSURES = [0, 1, 2, 4, 8, 16]
-    SEEDS = list(range(2))
+    SEEDS = list(range(100))
     run_jobs(build_jobs([("baseline", {})], CONFIGS, PRESSURES, SEEDS))

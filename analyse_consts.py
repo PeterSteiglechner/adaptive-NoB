@@ -139,3 +139,14 @@ plt.rcParams.update({"ytick.labelsize": smallfs})
 
 
 focal = 0
+
+
+BASE_PARAMS = dict(avg_nbs=10, beta=3.0, rho=1.0 / 3.0, init_w=0.2, eps=1.0, mu=0.0)
+
+# model variants: (name, overrides on BASE_PARAMS, fixedBNat100)
+CONFIGS = [
+    ("static_low",  dict(init_w=0.0, eps=0.0), False),   # paper: omega0 = 0.2
+    ("static_high", dict(init_w=0.6, eps=0.0), False),   # paper: omega0 = 0.8
+    ("adaptive_until_pressure", dict(), True),
+    ("adaptive_throughout",     dict(), False),
+]

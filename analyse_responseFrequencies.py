@@ -23,14 +23,17 @@ importlib.reload(C)
 
 # %%
 
+sim_avg_nbs10.00_beta3.00_rho0.33_init_w0.20_eps1.00_mu0.000_ext_strength0_seed1_detailed.csv
+
 seeds = list(range(100))
 res = []
 mean_absedges = []
 for init_w, eps, mu, fixedBNat100 in list(C.namesTex.keys()):
     for s in C.PRESSURES:
         for seed in seeds:
+            folder = "simOut/detailed/"+"baseline/" + "adaptive_throughout/"
             df = pd.read_csv(
-                f"simOut/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
+                f"{folder}sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
             )
             W = df.loc[df.t == 100, C.edges_columns].values
             dists = pdist(W, metric="cityblock")
@@ -255,7 +258,7 @@ axs["1"].text(
 )
 ax_main = axs["t"]
 examplesimadaptive = pd.read_csv(
-    f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
+    f"simOut/detailed/sim_avg_nbs0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
 )
 beliefs = examplesimadaptive[["id", "t"] + ["0"]].pivot_table(
     index="t", columns="id", values="0"
@@ -433,7 +436,7 @@ fig, axs = plt.subplots(2,3, sharex=True, sharey=True, figsize=(16/2.54, 8/2.54)
 for pressurestrengthExample, ax in zip(C.PRESSURES, axs.flatten()):
     ax_main = ax
     examplesimadaptive = pd.read_csv(
-        f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
+        f"simOut/detailed/sim_avg_nbs0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
     )
     beliefs = examplesimadaptive[["id", "t"] + ["0"]].pivot_table(
         index="t", columns="id", values="0"
