@@ -18,11 +18,10 @@ import importlib
 import analyse_consts as C 
 importlib.reload(C)
 
-
 selected_metricsl_cols = C.METRIC_NAMES.copy()
 selected_metricsl_cols.remove("H_ext")
 selected_metricsl_cols.remove("expectedInfluence_foc")
-selected_metricsl_cols[C.METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
+# selected_metricsl_cols[C.METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
 
 meta_cols = ["t", "id"]
 
@@ -37,8 +36,9 @@ all_pressures = C.PRESSURES if mu==0 else [4]
 seeds = list(range(100))
 for s in all_pressures:
     for seed in seeds:
+        folder = "simOut/"+"baseline/" + C.EXPNAME[(init_w, eps, fixedBNat100)]
         df = pd.read_csv(
-            f"simOut/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
+            f"{folder}/sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
         )
         # df = df.rename(columns={"bc":"bc_foc"})
         # W = df.loc[df.t == 100, edges_columns].values
@@ -63,10 +63,10 @@ for s in all_pressures:
                 vals[x] = eval(x)
             res = pd.concat([res, vals])
 
-
-res["H_pers_nonfoc"] = res.H_pers - res.H_pers_foc
-C.METRIC_NAMES[C.METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
-res = res.drop(columns=["H_pers"])
+# 
+# res["H_pers_nonfoc"] = res.H_pers - res.H_pers_foc
+# C.METRIC_NAMES[C.METRIC_NAMES.index("H_pers")] = "H_pers_nonfoc"
+# res = res.drop(columns=["H_pers"])
 
 
 # %%
@@ -339,14 +339,13 @@ import statsmodels.api as sm
 
 dependent_vars = [
     "n_nbs",
-    # "tb_tot",
+    # "triBalance_tot",
     "triBalance_foc",
-    # "absOm_tot",
+    # "connectedness_tot",
     "connectedness_foc",
     "clustering",
-    # "clust_foc",
     # 'bc_foc',
-    # 'extr_nonfoc'
+    # 'extremity_nonfoc'
 ]
 control_vars = ["x_focal"]
 coef_df = pd.DataFrame()
@@ -659,7 +658,7 @@ for n, ty in enumerate(["rR-C", "R-r"]):
     xlim = 2.5
     ax.hlines([0.5 + k for k in range(nmetric)], -xlim, xlim, lw=0.5, color="grey")
     ax.hlines(
-        [nmetric - 2.5, nmetric - 3.5, nmetric - 9.5], -xlim, xlim, lw=1.5, color="grey"
+        [nmetric - 2.5, nmetric - 3.5, nmetric - 8.5], -xlim, xlim, lw=1.5, color="grey"
     )
     ax.set_ylim(-0.5, nmetric - 0.5)
     ax.set_xlim(-xlim, xlim)
@@ -829,7 +828,5 @@ print("hand-chosen: ", [C.metric2title[m] for m in dependent_vars])
 # %%
 
 
-import statsmodels.api as sm
-from statsmodels.stats.outliers_influence import variance_inflation_factor
 
 # %%

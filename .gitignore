@@ -5,3 +5,4 @@ sims
 .venv
 .DS_Store
 venv*
+simOut/

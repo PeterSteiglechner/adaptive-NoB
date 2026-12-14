@@ -21,22 +21,20 @@ importlib.reload(C)
 
 # %%
 
-# %%
 
-sim_avg_nbs10.00_beta3.00_rho0.33_init_w0.20_eps1.00_mu0.000_ext_strength0_seed1_detailed.csv
 
 seeds = list(range(100))
 res = []
-mean_absedges = []
+mean_absedges100 = []
 for init_w, eps, mu, fixedBNat100 in list(C.namesTex.keys()):
     for s in C.PRESSURES:
         for seed in seeds:
-            folder = "simOut/detailed/"+"baseline/" + "adaptive_throughout/"
+            folder = "simOut/"+"baseline/" + C.EXPNAME[(init_w, eps, fixedBNat100)]
             df = pd.read_csv(
-                f"{folder}sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
+                f"{folder}/sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}{'_fixedBNat100' if fixedBNat100 else ''}_ext_strength{s}_seed{seed}.csv"
             )
             W = df.loc[df.t == 100, C.edges_columns].values
-            dists = pdist(W, metric="cityblock")
+            dists = pdist(W, metric="minkowski", p=1)
             groupishness = 0 if eps == 0 else dists.std() / dists.mean()
             std_focal = df.loc[df.t == 100, "0"].std()
             nr_negs = sum(
@@ -60,7 +58,7 @@ for init_w, eps, mu, fixedBNat100 in list(C.namesTex.keys()):
                 + [groupishness, std_focal, nr_negs]
             )
 
-            mean_absedges.append(
+            mean_absedges100.append(
                 [
                     init_w,
                     eps,
@@ -80,9 +78,10 @@ res = pd.DataFrame(
     + ["groupishness", "std_focal", "nr_negs"],
 )
 # %%
+plt.figure(figsize=(6,1.5))
 sns.barplot(
     pd.DataFrame(
-        mean_absedges,
+        mean_absedges100,
         columns=[
             "init_w",
             "eps",
@@ -109,7 +108,7 @@ mu = 0.0
 init_w = 0.0
 fixedBNat100 = False
 name = C.namesTex[(init_w, eps, mu, fixedBNat100)]
-fig, axs = plt.subplots(1, 2, sharex=True)
+fig, axs = plt.subplots(1, 2, sharex=True, figsize=(16/2.54, 6/2.54))
 sns.stripplot(
     res.query(f"name=='{name}'")[C.response_cols + ["s_ext"]].melt(
         id_vars=["s_ext"], var_name="response", value_name="count"
@@ -119,7 +118,9 @@ sns.stripplot(
     y="count",
     dodge=True,
     palette=C.cmapType,
-    ax=axs[0],
+    ax=axs[0],    
+    size=3,
+
 )
 
 relres = res[["compliant", "resilient", "resistant", "latecompliant"]].div(
@@ -137,12 +138,14 @@ sns.stripplot(
     y="count",
     dodge=True,
     palette=C.cmapType,
+    size=3,
+    legend=False,
     ax=axs[1],
 )
 fig.suptitle(
     f"eps={eps}, mu={mu}, init_w={init_w}, {'fixedBNat100' if fixedBNat100 else ''}"
 )
-
+fig.tight_layout()
 
 # %%
 relres["s_ext_log2"] = np.log2(relres["s_ext"])
@@ -229,7 +232,7 @@ for ax, eps, init_w, fixedBNat100 in zip(
         )
     ax.set_ylabel("response frequency", fontsize=C.bigfs, va="center")
     ax.set_title(
-        C.namesTex[(init_w, eps, mu, fixedBNat100)],
+        C.namesTexNL[(init_w, eps, mu, fixedBNat100)],
         fontsize=C.bigfs,
         x=0.98,
         y=0.99,
@@ -257,9 +260,10 @@ axs["1"].text(
     color="k",
 )
 ax_main = axs["t"]
+folder = "simOut/"+"detailed/baseline/" + C.EXPNAME[(init_w, eps, fixedBNat100)]
 examplesimadaptive = pd.read_csv(
-    f"simOut/detailed/sim_avg_nbs0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
-)
+        f"{folder}/sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
+    )
 beliefs = examplesimadaptive[["id", "t"] + ["0"]].pivot_table(
     index="t", columns="id", values="0"
 )
@@ -298,7 +302,7 @@ for name in ["resistant", "resilient", "compliant"]:
         print(name, i)
         df_pivot.loc[:, i].plot(
             ax=ax_main,
-            lw=2,
+            lw=3,
             ls="-",
             color=C.cmapType[name],
             alpha=0.8,
@@ -313,7 +317,6 @@ ax_main.set_ylim(-1.02, 1.02)
 ax_main.set_yticks([-1, 0, 1])
 if s_ext > 0:
     # ["#640000", "#850000", "#B20000", "#DE0000", "#FF0000"]
-    int_colors = dict(zip([1, 2, 4, 8, 16], [0.1, 0.175, 0.25, 0.325, 0.4]))
     y0, y1 = ax_main.get_ylim()
     xx = [100, 150]
     xx = [ttt for ttt in xx if ttt <= T]
@@ -323,7 +326,7 @@ if s_ext > 0:
             [y0] * len(xx),
             [y1] * len(xx),
             color="red",
-            alpha=int_colors[s_ext],
+            alpha=C.EXTERNALPRESSURE_SATURATION[s_ext],
             zorder=-1,
             lw=0,
         )
@@ -412,16 +415,20 @@ plt.savefig(filename + ".pdf")
 
 # %%
 
-# %%
-res.groupby("name").std_focal.mean(),
-res.groupby("name").std_focal.std()
-# %%
-pd.DataFrame(
-    mean_absedges,
-    columns=["init_w", "eps", "mu", "s", "fixedBNat100", "name", "absOm_tot", "Om_tot"],
-).groupby("name").absOm_tot.mean()
+print("average/SD of focal belief variation")
+print(pd.DataFrame({"mean SD(x_foc)": res.groupby("name").std_focal.mean(), "SD  SD(x_foc)": res.groupby("name").std_focal.std()}).round(2).to_markdown())
 
 # %%
+print(pd.DataFrame(
+    mean_absedges100,
+    columns=["init_w", "eps", "mu", "s", "fixedBNat100", "name", "absOm_tot", "Om_tot"],
+).groupby("name").absOm_tot.mean().round(2).to_markdown())
+
+# %%
+
+# ---------------------
+# -----   EXAMPLES OVER EXTERNAL PRESSURE
+# ---------------------
 
 seed_for_agents = 5
 np.random.seed(seed_for_agents)
@@ -435,8 +442,9 @@ mu = 0.0
 fig, axs = plt.subplots(2,3, sharex=True, sharey=True, figsize=(16/2.54, 8/2.54))
 for pressurestrengthExample, ax in zip(C.PRESSURES, axs.flatten()):
     ax_main = ax
+    folder = "simOut/detailed/"+"baseline/" + C.EXPNAME[(init_w, eps, fixedBNat100)]
     examplesimadaptive = pd.read_csv(
-        f"simOut/detailed/sim_avg_nbs0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
+        f"{folder}/sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}_{'fixedBNat100_' if fixedBNat100 else ''}ext_strength{pressurestrengthExample}_seed{seedExample}_detailed.csv"
     )
     beliefs = examplesimadaptive[["id", "t"] + ["0"]].pivot_table(
         index="t", columns="id", values="0"
@@ -491,7 +499,6 @@ for pressurestrengthExample, ax in zip(C.PRESSURES, axs.flatten()):
     ax_main.set_yticks([-1, 0, 1])
     if s_ext > 0:
         # ["#640000", "#850000", "#B20000", "#DE0000", "#FF0000"]
-        int_colors = dict(zip(C.PRESSURES, [0, 0.1, 0.175, 0.25, 0.325, 0.4]))
         y0, y1 = ax_main.get_ylim()
         xx = [100, 150]
         xx = [ttt for ttt in xx if ttt <= T]
@@ -501,7 +508,7 @@ for pressurestrengthExample, ax in zip(C.PRESSURES, axs.flatten()):
                 [y0] * len(xx),
                 [y1] * len(xx),
                 color="red",
-                alpha=int_colors[s_ext],
+                alpha=C.EXTERNALPRESSURE_SATURATION[s_ext],
                 zorder=-1,
                 lw=0,
             )

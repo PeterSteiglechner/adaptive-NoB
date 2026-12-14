@@ -34,7 +34,7 @@ FOCAL = 0
 EDGE_DECAY = 0.0  # lambda: decay of edge weights (regularisation)
 
 TWO_PRESSURE_EVENTS = False  # if True: run to t=300, second pressure event at t=201-250
-SAVE_ALL_STEPS = True  # if True: save every time step of every agent (large!)
+SAVE_ALL_STEPS = False  # if True: save every time step of every agent (large!)
 OUTPUT_DIR = "simOut/"
  
 PRESSURE_STEPS = list(range(101, 151)) + (list(range(201, 251)) if TWO_PRESSURE_EVENTS else [])
@@ -164,35 +164,37 @@ def update_beliefs(agent, pressure, beta, rho, summed_contact_beliefs, belief_or
     agent[CHANGE_COLS[N_BELIEFS:]] = agent[CHANGE_COLS[:-N_BELIEFS]]
     agent[CHANGE_COLS[:N_BELIEFS]] = agent[BELIEF_COLS] - prior_beliefs
 
-def mean_contact_cooccurrence(contact_beliefs):
-    """Mean over contacts of x_i * x_j for every belief pair (i, j), ordered like EDGES."""
-    return (contact_beliefs[:, EDGE_ENDS[:, 0]] * contact_beliefs[:, EDGE_ENDS[:, 1]]).mean(axis=0)
+# def mean_contact_cooccurrence(contact_beliefs):
+#     """Mean over contacts of x_i * x_j for every belief pair (i, j), ordered like EDGES."""
+#     return (contact_beliefs[:, EDGE_ENDS[:, 0]] * contact_beliefs[:, EDGE_ENDS[:, 1]]).mean(axis=0)
 
 
-def update_edge_weights(agent, eps, mu, contact_cooccurrence):
-    """New edge weights: internal (Hebbian) adaptation + social adaptation - decay.
-    Social adaptation pulls w_ij toward the contacts' mean co-occurrence x_i * x_j."""
+# def update_edge_weights(agent, eps, mu, contact_cooccurrence):
+#     """New edge weights: internal (Hebbian) adaptation + social adaptation - decay.
+#     Social adaptation pulls w_ij toward the contacts' mean co-occurrence x_i * x_j."""
+#     edge_weights = agent[EDGE_COLS]
+#     recent_changes = agent[CHANGE_COLS].reshape((ACTIVATION_MEMORY, N_BELIEFS)).mean(axis=0)
+#     return np.clip(
+#         edge_weights
+#         + eps * recent_changes[EDGE_ENDS[:, 0]] * recent_changes[EDGE_ENDS[:, 1]]
+#         + mu * (contact_cooccurrence - edge_weights)
+#         - EDGE_DECAY * edge_weights, 
+#         a_min=-1,
+#         a_max=1
+#         )
+    
+def update_edge_weights(agent, eps, mu, contact_mean_edges):
+    """New edge weights: internal (Hebbian) adaptation + social adaptation - decay."""
     edge_weights = agent[EDGE_COLS]
     recent_changes = agent[CHANGE_COLS].reshape((ACTIVATION_MEMORY, N_BELIEFS)).mean(axis=0)
     return np.clip(
         edge_weights
         + eps * recent_changes[EDGE_ENDS[:, 0]] * recent_changes[EDGE_ENDS[:, 1]]
-        + mu * (contact_cooccurrence - edge_weights)
+        + mu * (contact_mean_edges - edge_weights)
         - EDGE_DECAY * edge_weights, 
         a_min=-1,
         a_max=1
-        )
-    
-# def update_edge_weights(agent, eps, mu, contact_mean_edges):
-#     """New edge weights: internal (Hebbian) adaptation + social adaptation - decay."""
-#     edge_weights = agent[EDGE_COLS]
-#     recent_changes = agent[CHANGE_COLS].reshape((ACTIVATION_MEMORY, N_BELIEFS)).mean(axis=0)
-#     return (
-#         edge_weights
-#         + eps * recent_changes[EDGE_ENDS[:, 0]] * recent_changes[EDGE_ENDS[:, 1]]
-#         + mu * (contact_mean_edges - edge_weights)
-#         - EDGE_DECAY * edge_weights
-#     )
+    )
 
 
 # %% ------------------------------------------------------------------
@@ -398,12 +400,12 @@ def run_simulation(params):
             if not edges_frozen:
                 if len(my_contacts) > 0:
                     # EALRY VERSION: contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)
-                    # contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)    
-                    contact_cooccurrence = mean_contact_cooccurrence(agents[my_contacts][:, BELIEF_COLS])  
+                    contact_mean_edges = agents[my_contacts][:, EDGE_COLS].mean(axis=0)    
+                    # contact_cooccurrence = mean_contact_cooccurrence(agents[:][:, BELIEF_COLS])  
                     mu_n = mu
                 else:
-                    contact_cooccurrence, mu_n = 0, 0
-                agents[n, EDGE_COLS] = update_edge_weights(agents[n], eps, mu_n, contact_cooccurrence)
+                    contact_mean_edges, mu_n = 0, 0
+                agents[n, EDGE_COLS] = update_edge_weights(agents[n], eps, mu_n, contact_mean_edges)
 
         agents[:, COL["t"]] = t
         if t in RECORDED_STEPS:
@@ -505,3 +507,6 @@ if __name__ == "__main__":
     PRESSURES = [0, 1, 2, 4, 8, 16]
     SEEDS = list(range(100))
     run_jobs(build_jobs([("baseline", {})], CONFIGS, PRESSURES, SEEDS))
+    
+
+# %%

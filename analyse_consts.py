@@ -1,5 +1,5 @@
 from itertools import combinations
-
+import matplotlib.pyplot as plt
 cmapS = dict(
     zip(
         [1, 2, 4, 8, 16],
@@ -15,7 +15,7 @@ cmapS = dict(
     )
 )
 METRIC_NAMES = [
-    "n_nbs", "H_pers", "H_pers_foc", "H_soc", "H_ext",
+    "n_nbs", "H_pers_nonfoc", "H_pers_foc", "H_soc", "H_ext",
     "triBalance_tot", "triBalance_foc", "connectedness_tot", "connectedness_foc", 
     "clustering", "expectedInfluence_foc",
     "x_focal", "extremity_nonfoc",
@@ -117,9 +117,11 @@ names = {
 namesTex = {
     (0.0, 0.0, 0.0, False): r"static ($\omega_0=0.0$)",
     (0.6, 0.0, 0.0, False): r"static ($\omega_0=0.6$)",
-    (0.0, 1.0, 0.0, True): r"adaptive$\rightarrow$static",
+    (0.0, 1.0, 0.0, True): r"adaptive until $t=100$",
     (0.0, 1.0, 0.0, False): r"adaptive",
 }
+namesTexNL = namesTex.copy()
+namesTexNL[(0.0, 1.0, 0.0, True)] =  r"adaptive"+"\n"+r"until $t=100$"
 
 PRESSURES = [0,1,2,4,8,16]
 
@@ -150,3 +152,12 @@ CONFIGS = [
     ("adaptive_until_pressure", dict(), True),
     ("adaptive_throughout",     dict(), False),
 ]
+EXPNAME = {
+    (0.0,0.0,False): "static_low",
+    (0.6,0.0,False): "static_high",
+    (0.0,1.0,True): "adaptive_until_pressure",
+    (0.0,1.0,False): "adaptive_throughout",
+}
+
+EXTERNALPRESSURE_SATURATION = dict(zip(PRESSURES, [0, 0.1, 0.2, 0.3, 0.4, 0.5]))
+    

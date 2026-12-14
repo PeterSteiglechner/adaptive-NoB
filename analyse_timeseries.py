@@ -26,27 +26,6 @@ mu = 0.0
 fixedBNat100 = False
 seed = 1
 s = 0
-# df = pd.read_csv(
-#     f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_ext_strength{s}_seed{seed}_detailed.csv"
-# )
-
-# %%
-
-# beliefs = df[["id", "t"] + ["0"]].pivot_table(index="t", columns="id", values="0")
-# edges = df.loc[df.t == 100, ["id"] + edges_columns].set_index("id")
-
-
-# beliefs.plot(color="grey", legend=False, lw=0.2)
-
-# for i in [9, 98]:
-#     beliefs[i].plot(legend=False, lw=1)
-#     ag_b = df.query(f"id=={i} & t==100.")[C.belief_columns]
-#     ag_e = edges.loc[i]
-#     G = nx.complete_graph(10)
-#     G.nodes()
-#     nx.set_node_attributes(G, ag_b, name="value")
-#     nx.set_edge_attributes(G, dict(zip(C.edgelist, ag_e.values)), name="weight")
-
 
 # %%
 def plot_BN_ax(
@@ -152,8 +131,9 @@ Tfinal = 100
 for T in [Tfinal]:
     window = 0
     for eps, init_w in zip([1.0,0.0,0.0], [0.0,0.0,0.6]):
+        folder = "simOut/detailed/"+"baseline/" + C.EXPNAME[(init_w, eps, fixedBNat100)]
         df = pd.read_csv(
-            f"simOut/detailed/sim_link_prob0.10_init_w{init_w:.2f}_beta3.00_rho0.33_eps{eps:.2f}_mu{mu:.3f}_ext_strength{s}_seed{seed}_detailed.csv"
+            f"{folder}/sim_avg_nbs10.00_beta3.00_rho0.33_init_w{init_w:.2f}_eps{eps:.2f}_mu{mu:.3f}_ext_strength{s}_seed{seed}_detailed.csv"
         )
         beliefs = df[["id", "t"] + ["0"]].pivot_table(index="t", columns="id", values="0")
 
@@ -412,7 +392,7 @@ for T in [Tfinal]:
             np.sign(final_focal_values["belief_smooth"]).value_counts().sort_index(),
         )
         print(f"t={95.5}", np.sign(final_focal_values).value_counts().sort_index())
-        print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["H_pers"])
+        print("t=100: Hpers", df.loc[df.t == 100].set_index("id").loc[ags]["H_pers_foc"] +  df.loc[df.t == 100].set_index("id").loc[ags]["H_pers_nonfoc"])
 
 # %%
 
