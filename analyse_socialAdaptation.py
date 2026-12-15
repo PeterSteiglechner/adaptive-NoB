@@ -25,6 +25,52 @@ importlib.reload(C)
 S.MUS = [mu for mu in S.MUS if mu<=0.2]
 os.makedirs("figs", exist_ok=True)
 
+def add_bracket_with_tick(fig, axs_list, mu_ax, mu_x, color="black"):
+    fig.canvas.draw()  # needed to get correct positions
+
+    def bot_center(ax):
+        bb = ax.get_position()
+        return bb.x0 + bb.width / 2, bb.y0
+
+    points = [bot_center(ax) for ax in axs_list]
+    xs = [p[0] for p in points]
+    y_bot = points[0][1]  # all same row
+    gap = -0.0  # small gap below axes
+    brace_y = y_bot - gap
+    tr = fig.transFigure
+    x_arr = np.linspace(
+        xs[0] - 0.2 * (xs[1] - xs[0]), xs[-1] + 0.2 * (xs[1] - xs[0]), 300
+    )
+    y_arr = brace_y - 0.02 * np.sin(np.pi * (x_arr - xs[0]) / (xs[-1] - xs[0]))
+    fig.add_artist(
+        plt.Line2D(
+            x_arr,
+            y_arr - gap,
+            transform=tr,
+            color=color,
+            lw=0.8,
+            linestyle="--",
+            clip_on=False,
+        )
+    )
+    x_mid = (xs[0] + xs[-1]) / 2
+    mu_bb = mu_ax.get_position()
+    mu_xlim = mu_ax.get_xlim()
+    mu_fig_x = mu_bb.x0 + (mu_x - mu_xlim[0]) / (mu_xlim[1] - mu_xlim[0]) * mu_bb.width
+
+    fig.add_artist(
+        plt.Line2D(
+            [x_mid, mu_fig_x],
+            [brace_y - gap - 0.02, mu_bb.y1],
+            transform=tr,
+            color=color,
+            lw=0.8,
+            clip_on=False,
+            linestyle="--",
+        )
+    )
+    
+    
 # %% ------------------------------------------------------------------
 # SETTINGS
 # ---------------------------------------------------------------------
@@ -148,7 +194,7 @@ for c in [
 # APPENDIX FIG: edge-weight distributions for three values of mu
 # ---------------------------------------------------------------------
 fig, axs = plt.subplots(3, 1, sharex=True, sharey=False, figsize=(12 / 2.54, 6 / 2.54))
-for row, mu in enumerate([0.0, 0.02, 0.2]):
+for row, mu in enumerate([0.0, 0.005, 0.2]):
     df = pd.read_csv(sim_path(mu, SEED_EXAMPLE, detail=False)).query("t==100")
     sns.kdeplot(
             df[C.edges_columns] , #[c for c in C.edges_columns if c[1]=="0"]],
@@ -205,7 +251,7 @@ fig, axs = plt.subplot_mosaic(
 G0 = nx.complete_graph(len(C.belief_dimensions))
 pos0 = nx.circular_layout(G0)
 
-mus_networks = [0.02, 0.2]
+mus_networks = [0.005, 0.2]
 np.random.seed(42)
 
 # ── Example belief networks ────────────────────────────────────────────────────
@@ -503,28 +549,5 @@ fname = "figs/fig6_socialAdaptation"
 plt.savefig(fname + ".png", dpi=600)
 # plt.savefig(fname + ".pdf")
 
-# %% quick look: response types and focal balance over mu
-plt.figure()
-for response, color in zip(negcols, ["blue", "purple", "red"]):
-    sns.lineplot(
-        res.loc[res.eps == eps],
-        x="mu",
-        color=color,
-        y=response,
-        marker="o",
-        errorbar="sd",
-        label=response,
-    )
-for metric in ["triBalance_tot"]:
-    sns.lineplot(
-        metrics.loc[metrics.eps == eps],
-        x="mu",
-        color="k",
-        y=metric,
-        marker="o",
-        errorbar="sd",
-        label=metric,
-    )
-plt.legend()
-plt.xlim(0, 0.1)
+
 # %%
