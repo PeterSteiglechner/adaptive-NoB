@@ -1,5 +1,6 @@
 from itertools import combinations
 import matplotlib.pyplot as plt
+import matplotlib as mpl
 cmapS = dict(
     zip(
         [1, 2, 4, 8, 16],

@@ -1,7 +1,7 @@
 #%%
 import ANBmodel as anb
 
-PRESSURES = [1]            # extend to [0, 1, 2, 4, 8, 16] for the full sensitivity figures
+PRESSURES = [4]            # extend to [0, 1, 2, 4, 8, 16] for the full sensitivity figures
 SEEDS = list(range(100))
 
 # ---- one-at-a-time sensitivity sweeps (all four model variants) ----
@@ -17,7 +17,7 @@ SWEEPS = {
 sens_experiments = [(f"{k}={v}", {k: v}) for k, vals in SWEEPS.items() for v in vals]
 
 # ---- social adaptation sweep (fully adaptive networks only) ----
-MUS =  [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2]
+MUS =  [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5,1.0]
 social_experiments = [(f"mu={mu}", {"mu": mu}) for mu in MUS]
 adaptive_only = [c for c in anb.CONFIGS if c[0] == "adaptive_throughout"]
 

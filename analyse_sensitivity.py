@@ -148,9 +148,10 @@ for r, key in enumerate(ROWS):
 
         ax.set_xticks(range(len(labels)))
         ax.set_xticklabels(labels, fontsize=C.smallfs)
-        for tick in ax.get_xticklabels():  # baseline value in bold
+        for tick, tickval in zip(ax.get_xticklabels(), ax.get_xticks()):  # baseline value in bold
             if tick.get_text() == base_label:
                 tick.set_fontweight("bold")
+                ax.fill_between([tickval-0.45, tickval+0.45], [-0.05]*2, [1.05]*2, color="gainsboro", zorder=-1)
         ax.set_xlabel("")
         ax.set_ylabel("")
         ax.set_ylim(-0.05, 1.05)

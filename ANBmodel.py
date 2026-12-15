@@ -63,7 +63,7 @@ def configure(**overrides):
     """(Re)build all module-level quantities that depend on N_AGENTS, N_BELIEFS, ACTIVATION_MEMORY.
     Unspecified values fall back to BASELINE_GLOBALS, so every call starts from a clean state."""
     global N_AGENTS, N_BELIEFS, ACTIVATION_MEMORY
-    global ALL_BELIEFS, OTHER_BELIEFS, EDGES, EDGE_ENDS, EDGE_INDEX, EDGES_OF_BELIEF
+    global ALL_BELIEFS, OTHER_BELIEFS, EDGES, EDGE_ENDS, EDGE_INDEX, EDGES_OF_BELIEF, FOCAL_EDGE_BOOL
     global BELIEF_NAMES, EDGE_NAMES, ALL_NAMES, COL
     global BELIEF_COLS, EDGE_COLS, CHANGE_COLS, N_OUTPUT_COLS, FOCAL_COL, NONFOCAL_COLS
 
@@ -84,7 +84,8 @@ def configure(**overrides):
     EDGES_OF_BELIEF = {
         b: [EDGE_INDEX[tuple(sorted((b, o)))] for o in OTHER_BELIEFS[b]] for b in ALL_BELIEFS
     }
-
+    FOCAL_EDGE_BOOL = np.array([FOCAL in e for e in EDGES]).astype(float)
+    
     # column layout
     BELIEF_NAMES = [str(b) for b in ALL_BELIEFS]
     EDGE_NAMES = [f"w{i}{j}" for i, j in EDGES]
